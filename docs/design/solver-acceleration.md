@@ -9,6 +9,15 @@ v18 PEP_PRT2 baseline finishes (its result is the cold-solve reference).
 Everything here is an **engineering number** (speed, iterations). CBC cold-solve
 remains the solver of record for all paper/PR numbers.
 
+**Scope ruling (Marcelo, 2026-08-13, via the authoring session; deliverables-plan
+b418b71):** the papers discuss the integration channels and their economics only —
+no solution-algorithm detail ever (Anderson, warm starts, solver names all excluded
+from the manuscripts). **This document is therefore the canonical, complete
+engineering record** for this material, not a feeder into the paper; a MUIOGO-facing
+technical note may grow from it. At most, measured results might someday earn one
+conceptual sentence in the paper roadmap — Marcelo's call at that time. (This
+supersedes the charter's "candidate paragraph for the methods paper" line.)
+
 ## Environment (verified 2026-08-13)
 
 - cbc 2.10.13 (homebrew), glpk 5.0; standalone `clp` also installed.
