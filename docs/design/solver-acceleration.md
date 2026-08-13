@@ -76,6 +76,27 @@ not positional labels. Names should therefore be identical across regenerations 
 the same case (the empirical diff remains the confirmation). The LP is 13,356,747
 lines / 774 MB; the solution file carries 1,677,355 named entries.
 
+**MEASURED (SOLVBENCH, two independent regenerations of the BASE composition,
+runs NAMES_A/NAMES_B):**
+- Regeneration is **not byte-stable**: `data.txt` is byte-identical, but
+  `preprocessData` (DataFileClass.py:1657) iterates Python sets whose order varies
+  per process (string-hash randomization), so `data_processed.txt` emits
+  `MODExTECHNOLOGYperFUELout`-style set tuples in different order, and the two
+  lp.lp files differ in 14.6M diff lines (term order within rows) at identical
+  byte count. Countermeasure if byte-stability is ever needed (e.g. LP patching,
+  §6.2): pin `PYTHONHASHSEED` for the generating process.
+- **All names are stable**: the row-name sets (791,244) and the full unique name
+  token sets (1,677,254) are IDENTICAL across the two regenerations — only
+  ordering permutes. Basis files reference names, so basis transfer survives the
+  nondeterminism.
+- Full-chain regeneration cost: generate 2.1 s + preprocess 0.01 s + glpsol --wlp
+  31.3 s ≈ **33.5 s** — vs ~137-169 s cold solve. The solve dominates (§6.2 Amdahl
+  answer: warm-start savings are real; below ~34 s per re-solve, regeneration
+  becomes the floor and direct LP patching becomes the next lever).
+- Cold anchor on SOLVBENCH: NAMES_A optimal **369743573.3** (identical to the
+  Base_PRT2 reference — the copy is faithful), 241,101 iterations, 168.7 s wall
+  under light contention; basis file (`-basisO`) written, 59.8 MB.
+
 ## 2. Warm-start mechanics (basis save/restore)
 
 PENDING — protocol: cold-solve saving basis (`-basisO`), perturb, regenerate LP,
@@ -204,3 +225,42 @@ elastic relaxation of the RE-floor rows (feasible-by-construction solve whose
 nonzero slacks name the violating years and magnitudes); HiGHS presolve-only
 infeasibility verdict on the PEP lp.lp (minutes, third independent solver); λ
 bisection on the floor for the max feasible trajectory.
+
+## 7. Early-warning triage (workstream 2 — "how would we have caught this sooner")
+
+**7.1 `experiments/triage_solve.py`** — fast feasibility screen, called between LP
+generation and any long CBC solve. HiGHS dual simplex, presolve off, default 120 s
+budget, single thread. Exit codes: 0 optimal / 2 infeasible-proven / 3 undecided /
+4 unbounded. On this family an infeasibility proof takes 6.5–10.3 s; the 2026-08-13
+defect would have cost seconds instead of two hours. Verified on toy
+feasible/infeasible LPs (correct verdicts + exit codes); big-LP timing pending.
+
+**7.2 `experiments/preflight_composition.py`** — static composition linter, no
+solve, milliseconds. Reads the case JSONs, merges active scenario layers
+(coordinator-verified semantics: SC_0 first, explicit overrides, None inherits,
+≥9999 = open sentinel), then checks: (a) per-year UDC attainability from capacity
+envelopes; (b) **binding-year path transitions** for UDC equalities (the check that
+catches the v18 defect); (c) vacuous rows with nonzero RHS; (d) TAL>TAU crossings;
+(e) AEL emission caps with no EAR coverage. Activity-dependent (CAM) constraint
+years are reported as skipped, not guessed.
+
+**Acceptance (2026-08-13):** exactly 1 error on `BASE+RE` and on the full PEP
+composition — the true defect — and 0 errors on BASE, BASE+COAL_PHASEOUT, BASE+EV
+(all known-solvable).
+
+**Root-cause CORRECTION found by the linter build (reported to the coordinator
+before anything else, per ground rules):** the recorded story ("zero nuclear
+buildable before 2035 vs 1.2 GW demanded in 2032") does not match the shipped
+data. TAMaxCI[NUSMR] is OPEN (999999) in 2021–2025, non-target-year UDC2 rows are
+vacuous (multipliers and RHS all zero), and OperationalLife is 60 y — so hitting
+exactly 1.2 GW in 2032 is attainable via early builds. The provable collision is
+the **roadmap spacing**: the 2032 equality pins capacity to exactly 1.2, and only
+0.3 GW is buildable in 2033–2035, so the 2035 demand of 2.4 is unreachable (max
+1.5). Remediation implication: an envelope fix must open 2033–2035 specifically;
+pre-2032 changes fix nothing; UDC1 (≤) with these negative multipliers reads
+"capacity ≥ target" and is likely the intended roadmap semantics.
+
+**Linter design lesson (encoded in the code):** a UDC2 row with all-zero
+multipliers and zero RHS is vacuous and pins nothing — anchoring path transitions
+on vacuous years fabricates errors (my first implementation did; so does any
+narrative that treats non-target years as binding).
