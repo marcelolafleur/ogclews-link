@@ -98,8 +98,13 @@ handoffs; this file for truth.
   OUTER exchanged vector (energy demand, discount rate, carbon penalty) — the same
   fixed-point accelerator OG-Core already uses internally, one level up. Together these
   make a fully converged two-way coupling computationally cheap, which is the honest
-  future-work answer to "why one-pass today." Candidate paragraph for the methods
-  paper's future-work section (routed to the authoring session as a proposal).
+  future-work answer to "why one-pass today." NOT paper material — Marcelo's ruling
+  (2026-08-13, via the authoring session): the papers discuss the integration channels
+  and their economics, never solution-algorithm detail; a routed §8.3 paragraph was
+  placed and then reverted on this ruling. Home for this material: the solver session's
+  engineering write-up (docs/design/solver-acceleration.md), possibly a MUIOGO-facing
+  technical note. At most, measured results might later earn one conceptual roadmap
+  sentence — Marcelo's call then.
   Solver benchmarking already done (2026-08-13): CBC beat HiGHS dual simplex 3.3× on
   our LP; simplex is inherently serial; parallelism comes from across-run fan-out.
 
