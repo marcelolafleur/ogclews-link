@@ -28,6 +28,20 @@ supersedes the charter's "candidate paragraph for the methods paper" line.)
   `Philippines_v18_PRTEST2` are never written.
 - Reference cold solve (Base_PRT2 on PRTEST2, upstream chain): objective
   369743573.32143748, 225,823 iterations, 136.85 s wallclock, lp.lp 774 MB.
+- **Baseline redefinition (coordinator, 2026-08-13 ~17:00):** the planned second
+  anchor — cbc cold on PEP_PRT2 (BASE+COAL_PHASEOUT+RE+EV) — is DEAD as a benchmark
+  reference: the composition is suspected **infeasible as shipped in v18** (CLP dual
+  simplex verdict "Primal infeasible" on the same lp.lp; cbc hit the harness's 2 h
+  timeout still in phase 1; BASE+RE alone times out at 1200 s while base solves in
+  ~140 s; upstream validated base-only, so this shipped unnoticed; root-cause
+  hypothesis: v18 deployment envelopes vs. the RE share floor, knife-edge ~28% vs a
+  26.2% 2026 floor). Never benchmark against a possibly-infeasible LP — phase-1
+  grind time is meaningless. Cold reference stays **Base_PRT2**; a second reference
+  LP (REFLOOR composition, rebased RE floor) is pending the coordinator's
+  diagnostics and Marcelo's ruling. Consequence for the plan: experiments 1–3 run on
+  the **BASE composition** of SOLVBENCH + perturbations (unaffected by the PEP
+  finding); the policy-composition benchmark column waits for a feasible
+  composition.
 - Harness: `experiments/solve_bench.py` (split genlp/solve, adapted from the ieem
   session's `solve_v18_headless.py`); perturbations: `experiments/perturb_case.py`.
 - HiGHS: highspy in `.venv-highs` (isolated venv in this worktree, python 3.9).
