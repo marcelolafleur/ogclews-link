@@ -20,12 +20,15 @@ import math
 import os
 
 from derive_channels import (DEFAULT_CHANNELS, DEFAULT_RUNS, applied_channels, baseline_lines,
-                             manifest, parse_channels, realized, steady_state)
+                             manifest, parse_channels, realized, realized_label, steady_state)
 
 # Fields no run artifact records (see baseline_lines). Supplied by the stack session and
 # labelled as supplied on the figure, never implied as derived.
-SUPPLIED = {"ogcore build": "0.19.1+#1189+revert(#1199)",
-            "OG-PHL branch": "calib/multi-industry-remittances"}
+SUPPLIED = {
+    "ogcore build": "0.19.1 + PR#1189 + revert of PR#1184 (PSLmodels/OG-Core#1199), "
+                    "local worktree integrate/v0191-plus-1189 @ e13c8f81",
+    "OG-PHL": "calib/multi-industry-remittances @ ad9af7b",
+}
 
 # The shared palette (presentation/theme/ogclews-colors.tex, mirrored from style.py).
 INK, SUB, MUTE, GRID = "#222222", "#555555", "#888888", "#E6E6E6"
@@ -138,7 +141,10 @@ def render(channels, results, man, out_path: str) -> None:
                  anchor="middle", op=op)
 
         text(X_MOVES, y, c["quantity"], size=12, fill=INK, op=op)
-        text(X_MOVES, y + 14, c["unit"], size=10.5, fill=MUTE, op=op)
+        # Realized magnitude on THIS run when the manifest recorded one, else the bare unit.
+        got = realized_label(c["name"], moved.get(c["name"], {}))
+        text(X_MOVES, y + 14, got or c["unit"], size=10.5,
+             fill=(CLEWS if got and c["direction"] == "clews->og" else (OGC if got else MUTE)), op=op)
 
         # direction glyph: fixed, drawn, never routed
         cl2og = c["direction"] == "clews->og"
@@ -226,6 +232,8 @@ def render(channels, results, man, out_path: str) -> None:
             s.append(f'<line x1="{x0}" y1="{y-4}" x2="{xv}" y2="{y-4}" stroke="{LOSS}" stroke-width="1.6" opacity="0.45"/>')
             s.append(f'<circle cx="{xv}" cy="{y-4}" r="5.5" fill="{LOSS}"/>')
             text(xv - 14, y, f"{val:+.3f}", size=13, family=mono, weight="700", fill=LOSS, anchor="end")
+        else:
+            text(x0, y, "— not run on this case", size=11, fill=MUTE, anchor="middle", style="italic")
         y += ROW
     axis(top, y - 20)
 
@@ -252,6 +260,18 @@ def render(channels, results, man, out_path: str) -> None:
                               "leg decomposition is queued on v16; until then, do not sum these rows.",
              size=11, fill=SUB)
         y += 94
+    else:
+        # A partial results directory must not silently drop the caveats -- absent reads as
+        # resolved, which is the more dangerous of the two failures.
+        missing = [n for n in ("coupled", "energy_full_real", "energy_cost_push_real",
+                               "energy_price_tfp_real") if not results.get(n)]
+        text(X_MOVES, y - 6, "THE CHECKS BELOW COULD NOT BE EVALUATED ON THIS CASE — they are missing, "
+                             "not resolved.", size=11.5, fill=POLICY, weight="700")
+        text(X_MOVES, y + 9, f"Not run here: {', '.join(missing)}. Without them this figure cannot state "
+                             "whether coupled equals the energy composite, nor", size=11, fill=SUB)
+        text(X_MOVES, y + 23, "whether the two candidate transmissions still disagree in sign. Both held on "
+                              "the previous case; neither is carried forward as an assumption.", size=11, fill=SUB)
+        y += 30
 
     # ============================ footer: name the baseline =======================
     y += 24

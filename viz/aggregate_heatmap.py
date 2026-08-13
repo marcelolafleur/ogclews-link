@@ -19,12 +19,16 @@ import argparse
 import math
 import os
 
-from derive_channels import DEFAULT_RUNS, baseline_lines, manifest, steady_state
+from derive_channels import (DEFAULT_RUNS, baseline_lines, manifest, realized, realized_label,
+                             steady_state)
 
 INK, SUB, MUTE, GRID = "#222222", "#555555", "#888888", "#E6E6E6"
 POLICY, SLATE = "#E3120B", "#7F8C8D"
-SUPPLIED = {"ogcore build": "0.19.1+#1189+revert(#1199)",
-            "OG-PHL branch": "calib/multi-industry-remittances"}
+SUPPLIED = {
+    "ogcore build": "0.19.1 + PR#1189 + revert of PR#1184 (PSLmodels/OG-Core#1199), "
+                    "local worktree integrate/v0191-plus-1189 @ e13c8f81",
+    "OG-PHL": "calib/multi-industry-remittances @ ad9af7b",
+}
 
 COLS = ("Y", "C", "K", "L", "r", "w")
 LINTHRESH = 0.01
@@ -39,14 +43,19 @@ GROUPS = [
                                                  "investment", "health"]),
 ]
 
+# Structural notes only. Anything with a MAGNITUDE in it is derived from the run manifest
+# below -- a typed "46 deaths averted" is correct on v12 and wrong on v16, and survives the
+# case change silently.
 NOTES = {
     "energy_cost_push_real": "Option A′ — the reduced-form proxy the coupled run uses",
     "energy_price_tfp_real": "Option A — the structural alternative",
     "carbon": "carbon_tax binds here; the coupled run emits instead, so carbon binds nothing there",
-    "health": "46 deaths averted; moves only the fourth decimal",
     "investment": "~no grid-capex delta in this scenario",
     "energy_full_real": "equals coupled on Y/C/K/L/r at printed precision; w differs",
 }
+
+# Rows whose note should carry the run's realized magnitude instead of a typed one.
+DERIVED_NOTE = {"health": "health", "coupled": "health"}
 
 
 def ramp(v: float) -> tuple[str, str]:
@@ -67,6 +76,7 @@ def esc(s: str) -> str:
 
 
 def render(results, man, out_path: str) -> None:
+    moved = realized(man)
     W, ROW, CELL = 1520, 30, 78
     X_NAME, X_GRID = 34, 280
     s: list[str] = []
@@ -109,8 +119,12 @@ def render(results, man, out_path: str) -> None:
                 lab = "0.000" if abs(v) < 0.0005 else f"{v:+.3f}"
                 text(x + CELL / 2 - 1, y + 19, lab, size=11.5, family=mono, weight="700",
                      fill=tcol, anchor="middle")
-            if name in NOTES:
-                text(X_GRID + len(COLS) * CELL + 16, y + 19, NOTES[name], size=10.5, fill=MUTE)
+            note = NOTES.get(name, "")
+            if name in DERIVED_NOTE:
+                got = realized_label(DERIVED_NOTE[name], moved.get(DERIVED_NOTE[name], {}))
+                note = got or note
+            if note:
+                text(X_GRID + len(COLS) * CELL + 16, y + 19, note, size=10.5, fill=MUTE)
             y += ROW
     y += 26
 

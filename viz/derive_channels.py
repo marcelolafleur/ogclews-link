@@ -181,6 +181,43 @@ def realized(man: dict) -> dict[str, dict]:
     return {p["channel"]: p for p in man.get("provenance", []) if "channel" in p}
 
 
+def realized_label(name: str, prov: dict) -> str:
+    """How much this channel ACTUALLY moved on this run, from the manifest's provenance.
+
+    Derived rather than written down, because the magnitudes move between cases and a figure
+    that carries them as literals goes quietly wrong: the health channel is 46 deaths
+    averted on v12 and 253 on v16, so a hand-typed "46" survives the case change and lies.
+    """
+    if not prov:
+        return ""
+    g = prov.get
+    if name == "health":
+        d = g("mortality_excess_deaths")
+        if d is None:
+            return ""
+        return (f"{abs(d):.0f} deaths {'averted' if d < 0 else 'added'}/yr  ·  "
+                f"PM2.5 {g('emissions_change', 0) * 100:+.2f}%  ·  dose-response M={g('dose_response_M', '?')}")
+    if name == "investment":
+        return f"{g('cumulative_pct_gdp', 0) * 100:.4f}% of GDP cumulative, via {g('target', '?')}"
+    if name == "energy_price":
+        return (f"consumption wedge {g('dtau_mean', 0) * 100:+.2f}pp mean  ·  "
+                f"revenue recycled {g('recycled_pct_gdp', 0) * 100:.4f}% of GDP")
+    if name == "energy_cost_push":
+        return (f"max unit-cost haircut {g('max_haircut_0', 0) * 100:.4f}%  ·  "
+                f"{g('n_industries_hit', '?')} industries hit")
+    if name == "emit_carbon_penalty":
+        return f"${g('carbon_price_mean', 0):.0f}/tCO2 written  ·  species present in export: {g('species_in_export')}"
+    if name == "emit_discount_rate":
+        return f"DiscountRate {g('clews_discount_rate', 0) * 100:.2f}%  ·  from {g('og_rate_series', '?')}"
+    if name == "emit_energy_demand":
+        return f"demand scaled x{g('mean_ratio', 0):.4f} mean  ·  from {g('og_activity', '?')}"
+    # Fallback: the first float that is not a flag, so a new channel still shows something.
+    for k, v in prov.items():
+        if isinstance(v, float):
+            return f"{k} = {v:.6g}"
+    return ""
+
+
 def baseline_lines(man: dict, supplied: dict[str, str] | None = None) -> list[str]:
     """The on-figure baseline caption, derived from the manifest rather than retyped.
 
