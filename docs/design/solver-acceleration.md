@@ -117,3 +117,47 @@ relative precision is the worst profile for all of them (QUBO methods need binar
 encodings and penalty constraints; quantum LP solvers pay polynomially in 1/ε), and
 LP is in P so only polynomial speedups exist even in principle. Revisit only if the
 CLEWS side ever grows discrete unit-commitment-style decisions.
+
+## 6. Expanded experiment backlog (adopted 2026-08-13, Marcelo)
+
+In priority order:
+
+**6.1 Solution stability under degeneracy (the sleeper).** This LP is degenerate
+(degenerate shadow prices are on the coordination facts list; objective noise band
+~7e-4..7e-3). Degenerate LPs have many optimal vertices; a *cold* re-solve after a
+small perturbation can land on a different optimum — same objective, different
+activity levels. The coupling loop reads activity levels through the mapped
+channels, so optimum-hopping injects noise into the exchanged vector and can stall
+the outer Anderson iteration. Warm starts walk from the previous vertex and should
+land nearby. Measure: solution-vector distance (L2/Linf/changed-count on matched
+columns, via `experiments/solution_distance.py`) across perturbed re-solves, cold
+vs warm. If warm starts stabilize the selected optimum, warm-starting becomes a
+*convergence/correctness* argument, not just a speed one.
+
+**6.2 Loop-time Amdahl breakdown + direct LP patching.** Time every stage of the
+chain (createCaseRun → generateDatafile → preprocess → glpsol --wlp → solve). If
+LP generation dominates, a warm solve saves little total loop time. Countermove:
+the three perturbations touch a small, known coefficient set (DR → objective
+discounting; demand → constraint RHS; carbon penalty → objective terms), so
+prototype patching lp.lp directly and skip regeneration — which also guarantees
+row/column name stability by construction.
+
+**6.3 Perturbation-size map.** Warm-start payoff vs magnitude and direction
+(±0.1%, ±1%, ±5% demand; DR up/down; carbon 0→10/50/100). Output: the lookup the
+future orchestrator uses to decide when a warm start pays.
+
+**6.4 Presolve × basis interaction; clp vs cbc.** A saved basis maps to original
+columns, but presolve rewrites the model (removed ~72% of rows on Base_PRT2) — the
+basis may not survive, or may force presolve off at its own cost. Measure
+warm+presolve / warm−presolve / cold+presolve. Race standalone `clp` against `cbc`
+for the warm re-solve (cbc is a MIP wrapper; may add overhead on a pure LP).
+
+**6.5 Tolerance-schedule curve (concretizes §5a).** CBC wall time vs
+`-primalTolerance`/`-dualTolerance` on perturbed LPs, with the objective error each
+tolerance buys — the empirical basis for the inexact-outer-loop schedule.
+
+**Diagnostic proposals relayed to the coordinator (their lane, 2026-08-13):**
+elastic relaxation of the RE-floor rows (feasible-by-construction solve whose
+nonzero slacks name the violating years and magnitudes); HiGHS presolve-only
+infeasibility verdict on the PEP lp.lp (minutes, third independent solver); λ
+bisection on the floor for the max feasible trajectory.
