@@ -80,14 +80,20 @@ grind/timeout; elastic relaxation of all 34 RENEWABLES share rows STILL infeasib
 the share floor is not the cause); **HiGHS dual simplex, presolve off: Model status
 Infeasible in 6.5-10.3s with a Farkas certificate of 12 rows.**
 
-**The named collision (verified in case JSONs):** `NUCLEAR_CAPACITY_TARGET` (equality,
-members NU+NUSMR, coefficients -1) has its RHS set by the RE layer: total nuclear capacity
-must EQUAL 1.2 GW in 2032 and 2.4 GW in 2035 (the DOE nuclear roadmap). But the RE layer
-also sets TAMaxCI[PHL_POW_PP_NU] = 0 in EVERY year, and the v18 SC_0 deployment envelope
-(new this release) holds TAMaxCI[PHL_POW_PP_NUSMR] = 0 through 2034 (first 0.3 GW in 2035).
-No residual nuclear exists. 1.2 GW required in 2032 with zero construction permitted before
-2035; 2.4 GW required in 2035 with at most 0.3 GW buildable. The Farkas ray is exactly
-these rows (targets 2032/2035 + NCC1 build caps 2033-35 + CAa2 capacity accounting).
+**The named collision — CORRECTED 2026-08-13 late evening (solver session's linter
+acceptance test caught the first narrative's error; full-series verification confirmed):**
+`NUCLEAR_CAPACITY_TARGET` (equality, members NU+NUSMR, coefficients -1) binds ONLY in
+2032/2035/2050 (all other years vacuous), RHS from the RE layer: capacity = 1.2 / 2.4 /
+4.8 GW. TAMaxCI[NUSMR] is OPEN (999999 placeholder) 2021-2025, zero 2026-2034, 0.3 from
+2035 — so 1.2 GW by 2032 IS attainable via early building (60y life). The provable
+infeasibility is the 2032->2035 TRANSITION: the 2032 EQUALITY pins capacity at exactly
+1.2 (pre-building for 2035 is itself a violation), 2033-2035 permit only 0.3 GW of new
+SMR, NU is zero-capped by the RE layer in all years -> max 1.5 in 2035 vs 2.4 demanded.
+The Farkas ray said exactly this all along (targets 2032/2035 + NCC1 caps 2033-35 +
+CAa2 accounting); the first narrative ("zero buildable before 2035") over-read a
+partial-column probe — same failure shape as the -10 episode, now twice learned:
+NEVER extrapolate from a partial year-range read. The 2021-2025 open 999999 window is
+itself a second latent defect (unlimited SMR commissioning in years when none existed).
 
 **Why v16 solved:** no deployment envelopes -- SMRs could build early enough to hit the
 target. The v18 envelopes broke the RE scenario's own nuclear target; base-only upstream
@@ -97,12 +103,16 @@ validation cannot catch composition defects.
 EACR) and the RE share floor itself (26.2%-in-2026 is aggressive -- base delivers 15.7%
 least-cost, ~28% max-envelope -- but it is NOT the infeasibility).
 
-**Fix options for upstream (their call), PR presents certificate + options:**
-(a) relax SMR envelope to admit the roadmap path (~0.6 GW/yr from ~2030); (b) move target
-years to match the envelope (first nuclear 2035+); (c) equality -> inequality ceiling;
-(d) drop the RE layer's zero-cap on conventional NU. Our validation composition needs one
-of these applied (proposal: (a), sourced to the DOE roadmap, marked as
-feasibility-restoring) -- MARCELO TO RULE, together with moratorium 2027->2028.
+**Fix options for upstream (corrected menu; pre-2032 envelope changes fix NOTHING —
+that window is already open, and the 2032 equality forbids stockpiling past 1.2):**
+(a) open the 2033-2035 window specifically (>= 1.2 GW of additional buildable capacity
+across those years); (b) equality -> inequality 'capacity >= target' (Tag 1 -> 0; with
+the -1 multipliers UDC1 reads exactly that) — almost certainly the intended roadmap
+semantics, fixes it outright, THE CLEANEST; (c) space the target years so each gap gains
+enough envelope; (d) Marcelo's commissioned-capacity table (section 6.1) — re-verified
+against the corrected mechanism: 2032 needs 1.2 vs 1.5 commissionable, 2033-35 transition
+needs +1.2 vs 4.5, ALSO closes the spurious 2021-2025 open window. MARCELO'S COLLEAGUE
+TO RULE; moratorium 2027->2028 agreed separately for our rebuild.
 
 **Solver notes for the record:** feasible base LP: CBC 137s < HiGHS dual 450s (3.3x);
 infeasible policy LP: HiGHS proves in ~10s what CBC/CLP could not settle in hours.
