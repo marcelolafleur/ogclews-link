@@ -59,6 +59,13 @@ supersedes the charter's "candidate paragraph for the methods paper" line.)
 PENDING — diff of the first ~1000 lines of two independently regenerated lp.lp files
 for the same case/run composition. A basis can only transfer if row/column names match.
 
+Preliminary (read-only inspection of Base_PRT2's lp.lp, 2026-08-13): glpsol --wlp
+emits fully **symbolic, content-derived names** — e.g.
+`DiscountedSalvageValue(RE1,PHL_PRO_IMP_UR,2020)` — indexed by the OSeMOSYS sets,
+not positional labels. Names should therefore be identical across regenerations of
+the same case (the empirical diff remains the confirmation). The LP is 13,356,747
+lines / 774 MB; the solution file carries 1,677,355 named entries.
+
 ## 2. Warm-start mechanics (basis save/restore)
 
 PENDING — protocol: cold-solve saving basis (`-basisO`), perturb, regenerate LP,
