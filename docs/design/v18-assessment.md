@@ -70,3 +70,43 @@ Offer A+B+C upstream as one well-evidenced PR (offshore wind sourcing, moratoriu
 conversion-carbon accounting), D as a documented option, E-G as issues/discussion.
 Migrate and run only after Marcelo decides the PR question — if upstream takes A-C, we
 run on clean v18(+PR) rather than maintaining another local calibration layer.
+
+## 5. PROVEN (2026-08-13, evening): the v18 policy composition is INFEASIBLE as shipped
+
+**Verdict chain:** CBC primal ground >2h without reaching feasibility; CLP dual simplex
+declared primal infeasible (perturbed); layer isolation — BASE 137s optimal, +COAL_PHASEOUT
+(our 2027 moratorium) 356s optimal 369,763,360.9, +EV 460s optimal 369,741,573.8, +RE
+grind/timeout; elastic relaxation of all 34 RENEWABLES share rows STILL infeasible (proof
+the share floor is not the cause); **HiGHS dual simplex, presolve off: Model status
+Infeasible in 6.5-10.3s with a Farkas certificate of 12 rows.**
+
+**The named collision (verified in case JSONs):** `NUCLEAR_CAPACITY_TARGET` (equality,
+members NU+NUSMR, coefficients -1) has its RHS set by the RE layer: total nuclear capacity
+must EQUAL 1.2 GW in 2032 and 2.4 GW in 2035 (the DOE nuclear roadmap). But the RE layer
+also sets TAMaxCI[PHL_POW_PP_NU] = 0 in EVERY year, and the v18 SC_0 deployment envelope
+(new this release) holds TAMaxCI[PHL_POW_PP_NUSMR] = 0 through 2034 (first 0.3 GW in 2035).
+No residual nuclear exists. 1.2 GW required in 2032 with zero construction permitted before
+2035; 2.4 GW required in 2035 with at most 0.3 GW buildable. The Farkas ray is exactly
+these rows (targets 2032/2035 + NCC1 build caps 2033-35 + CAa2 capacity accounting).
+
+**Why v16 solved:** no deployment envelopes -- SMRs could build early enough to hit the
+target. The v18 envelopes broke the RE scenario's own nuclear target; base-only upstream
+validation cannot catch composition defects.
+
+**Exonerated:** every item in our patch (offshore cap/CF, moratorium at 2027 or 2028,
+EACR) and the RE share floor itself (26.2%-in-2026 is aggressive -- base delivers 15.7%
+least-cost, ~28% max-envelope -- but it is NOT the infeasibility).
+
+**Fix options for upstream (their call), PR presents certificate + options:**
+(a) relax SMR envelope to admit the roadmap path (~0.6 GW/yr from ~2030); (b) move target
+years to match the envelope (first nuclear 2035+); (c) equality -> inequality ceiling;
+(d) drop the RE layer's zero-cap on conventional NU. Our validation composition needs one
+of these applied (proposal: (a), sourced to the DOE roadmap, marked as
+feasibility-restoring) -- MARCELO TO RULE, together with moratorium 2027->2028.
+
+**Solver notes for the record:** feasible base LP: CBC 137s < HiGHS dual 450s (3.3x);
+infeasible policy LP: HiGHS proves in ~10s what CBC/CLP could not settle in hours.
+Diagnosis instruments that worked: layer isolation by composition, elastic relaxation
+(names WHERE it binds -- here it proved a negative), Farkas dual ray (names the exact
+conflicting rows). All artifacts: Philippines_v18_PRTEST2/res/{Base_PRT2,PEP_PRT2,DIAG_*},
+Philippines_v18_REFLOOR/res/PEP_REFLOOR, scratchpad farkas_ray.py output.
