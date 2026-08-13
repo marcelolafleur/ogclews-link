@@ -157,6 +157,66 @@ def steady_state(runs_dir: str = DEFAULT_RUNS) -> dict[str, dict[str, float]]:
     return out
 
 
+def manifest(runs_dir: str = DEFAULT_RUNS, experiment: str = "coupled") -> dict:
+    """One run's ``ogclews_manifest.json`` -- what the run ACTUALLY applied, on what stack."""
+    path = os.path.join(runs_dir, experiment, "ogclews_manifest.json")
+    if not os.path.isfile(path):
+        return {}
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def applied_channels(man: dict) -> set[str]:
+    """The channels a run applied, from its own manifest.
+
+    Authoritative, and the reason no figure should keep its own copy of this list: the
+    coupled run applies ``emit_carbon_penalty`` and NOT ``carbon_tax``, which is the single
+    easiest thing to get wrong about it.
+    """
+    return {c["id"] for c in man.get("channels", []) if "id" in c}
+
+
+def realized(man: dict) -> dict[str, dict]:
+    """Per-channel provenance: the magnitude each channel actually moved, keyed by channel."""
+    return {p["channel"]: p for p in man.get("provenance", []) if "channel" in p}
+
+
+def baseline_lines(man: dict, supplied: dict[str, str] | None = None) -> list[str]:
+    """The on-figure baseline caption, derived from the manifest rather than retyped.
+
+    Some fields are NOT derivable and must be passed in ``supplied``: the ogcore build (the
+    link runs in an environment with no ogcore, so no run artifact records it -- and a
+    version string would not identify a build anyway, since two local builds both report
+    0.19.1) and the country repo's branch/commit. They are printed under a SUPPLIED label so
+    the figure never implies provenance it does not have.
+    """
+    if not man:
+        return ["(no run manifest found -- baseline unverified)"]
+    og = man.get("og_model", {})
+    sc = man.get("scenario", {})
+    # Strip the known "{repo}-{version}-" prefix exactly; splitting on "-" would truncate
+    # any calibration name that itself contains one.
+    stem = os.path.basename(man.get("baseline_dir", ""))
+    prefix = f"{og.get('repo', '')}-{og.get('version', '')}-"
+    calib = stem[len(prefix):] if stem.startswith(prefix) else (stem or "?")
+    price = next((p for p in man.get("provenance", [])
+                  if p.get("channel") == "energy_price_source"), {})
+    lines = [
+        f"CLEWs {man.get('clews_run', '?')}  ·  scenario {sc.get('name', '?')}  ·  "
+        f"OG {og.get('repo', '?')} {og.get('package', '?')} {og.get('version', '?')}  ·  calibration {calib}",
+        f"Run {man.get('timestamp', '?')}  ·  experiment {man.get('experiment', {}).get('name', '?')}  ·  "
+        f"channels applied: {', '.join(sorted(applied_channels(man))) or '?'}",
+    ]
+    if price:
+        lines.append(
+            f"Electricity price signal: kind={price.get('kind', '?')} from {price.get('base', '?')} "
+            f"at busbar {price.get('busbar', '?')} — a LEVELIZED COST, not a dual.")
+    sup = "  ·  ".join(f"{k} {v}" for k, v in (supplied or {}).items()) or "(none given)"
+    lines.append(f"SUPPLIED, not derived — {sup}. No run artifact records these, and a version string "
+                 "would not identify a build in any case.")
+    return lines
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--channels", default=DEFAULT_CHANNELS)

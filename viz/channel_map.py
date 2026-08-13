@@ -19,7 +19,13 @@ import argparse
 import math
 import os
 
-from derive_channels import DEFAULT_CHANNELS, DEFAULT_RUNS, parse_channels, steady_state
+from derive_channels import (DEFAULT_CHANNELS, DEFAULT_RUNS, applied_channels, baseline_lines,
+                             manifest, parse_channels, realized, steady_state)
+
+# Fields no run artifact records (see baseline_lines). Supplied by the stack session and
+# labelled as supplied on the figure, never implied as derived.
+SUPPLIED = {"ogcore build": "0.19.1+#1189+revert(#1199)",
+            "OG-PHL branch": "calib/multi-industry-remittances"}
 
 # The shared palette (presentation/theme/ogclews-colors.tex, mirrored from style.py).
 INK, SUB, MUTE, GRID = "#222222", "#555555", "#888888", "#E6E6E6"
@@ -40,11 +46,6 @@ CHANNEL_EXPERIMENT = {
     "health": "health",
 }
 
-# Which channels the live `coupled` run actually applies (read from experiments.py's
-# `coupled` body on the branch that produced the battery -- stated on the figure).
-IN_COUPLED = {"energy_cost_push", "energy_price", "investment",
-              "emit_carbon_penalty", "health", "emit_discount_rate", "emit_energy_demand"}
-
 LINTHRESH = 0.01          # % ; below this the axis is linear, above it logarithmic
 
 
@@ -61,7 +62,9 @@ def esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def render(channels, results, out_path: str) -> None:
+def render(channels, results, man, out_path: str) -> None:
+    in_coupled = applied_channels(man)          # derived from the run's own manifest
+    moved = realized(man)
     # --- geometry (fixed, composed -- no auto-layout) -------------------------------
     W, ROW, PAD = 1580, 38, 34
     X_NAME, X_MOVES, X_ARROW, X_INTO, X_BIND, X_AXIS = 34, 300, 636, 706, 966, 1120
@@ -88,6 +91,10 @@ def render(channels, results, out_path: str) -> None:
          size=21, weight="700")
     text(X_NAME, 68, "SKETCH — layout proposal. Rows, directions, units and numbers are derived from source; "
                      "nothing is hand-listed.", size=13, fill=POLICY, style="italic")
+    # Coverage, stated so a reader can check the drawing against the registry without
+    # reading the source -- the prior-art diagram drew 7 of these 11 and said so nowhere.
+    text(W - 34, 68, f"drawing {len(channels)} of the {len(channels)} channels in the registry",
+         size=12, fill=INK, weight="700", anchor="end")
 
     # ---- column headers ----------------------------------------------------------
     hy = y
@@ -120,9 +127,8 @@ def render(channels, results, out_path: str) -> None:
     def row(c, dim=False):
         nonlocal y
         op = 0.62 if dim else 1.0
-        in_coupled = c["name"] in IN_COUPLED
-        # channel name; a marker if the live coupled run applies it
-        if in_coupled:
+        # channel name; a marker if the live coupled run applies it (from its manifest)
+        if c["name"] in in_coupled:
             s.append(f'<circle cx="{X_NAME-11}" cy="{y-4}" r="3.1" fill="{INK}" opacity="{op}"/>')
         text(X_NAME, y, c["name"], size=13.5, family=mono, weight="600", op=op)
         if c["option"]:
@@ -223,42 +229,45 @@ def render(channels, results, out_path: str) -> None:
         y += ROW
     axis(top, y - 20)
 
-    cp, ef = results.get("coupled", {}).get("Y"), results.get("energy_full_real", {}).get("Y")
+    cp = results.get("coupled", {})
+    ef = results.get("energy_full_real", {})
     cpush = results.get("energy_cost_push_real", {}).get("Y")
-    if None not in (cp, ef, cpush):
-        text(X_MOVES, y - 6, f"coupled = energy composite ({cp:+.3f} = {ef:+.3f}) — a structural identity on "
-                             "this evidence base, NOT a finding of zero interaction:", size=11.5, fill=POLICY, weight="600")
-        text(X_MOVES, y + 9, "investment contributes 0.000 (this scenario has ~no grid-capex delta), carbon is "
-                             "emit-only here, health rounds to 0.000. Not a general result.", size=11, fill=SUB)
-        text(X_MOVES, y + 27, f"Of that {cp:+.3f}, the cost-push proxy alone is {cpush:+.3f} "
-                              f"— {abs(cpush/cp)*100:.0f}% of the headline rides on Option A′, which the "
-                              "source labels a reduced-form", size=11.5, fill=POLICY, weight="600")
-        text(X_MOVES, y + 42, "proxy with calibrated weights, not a structural equation. Option A, the "
-                              "alternative, has the opposite sign.", size=11.5, fill=POLICY, weight="600")
-        text(X_MOVES, y + 60, "CAVEAT: the row numbers are STANDALONE experiments at the real price, not the "
-                              "legs inside the composite — which zeroes electricity's own", size=11, fill=SUB)
-        text(X_MOVES, y + 74, "self-use in the cost-push leg and dilutes + recycles the wedge. They are an "
-                              "attribution, not an exact decomposition.", size=11, fill=SUB)
-        y += 78
+    tfp = results.get("energy_price_tfp_real", {}).get("Y")
+    if cp and ef and None not in (cpush, tfp):
+        text(X_MOVES, y - 6, f"coupled = energy composite at printed precision on Y, C, K, L and r "
+                             f"({cp['Y']:+.3f} = {ef['Y']:+.3f}) — but not bit-exact: w differs, "
+                             f"{cp['w']:+.3f} vs {ef['w']:+.3f}.", size=11.5, fill=POLICY, weight="600")
+        text(X_MOVES, y + 10, "A structural identity on THIS evidence base, not a finding of zero interaction: "
+                              "investment contributes 0.000 (~no grid-capex delta in this scenario),",
+             size=11, fill=SUB)
+        text(X_MOVES, y + 24, "carbon is emit-only here, and health moves only the fourth decimal. Not a "
+                              "general result.", size=11, fill=SUB)
+        text(X_MOVES, y + 44, f"The two candidate transmissions disagree in SIGN as standalone runs at the real "
+                              f"price: Option A′ {cpush:+.3f}, Option A {tfp:+.3f}.", size=11.5, fill=POLICY, weight="600")
+        text(X_MOVES, y + 58, "The coupled run transmits via A′, which the source labels a reduced-form proxy "
+                              "with calibrated weights, not a structural equation.", size=11.5, fill=POLICY, weight="600")
+        text(X_MOVES, y + 76, "These standalone numbers are NOT the composite's legs and are not a decomposition "
+                              "of the total: the composite zeroes electricity's own self-use", size=11, fill=SUB)
+        text(X_MOVES, y + 90, "in the cost-push leg and applies the wedge diluted and recycled. A matched "
+                              "leg decomposition is queued on v16; until then, do not sum these rows.",
+             size=11, fill=SUB)
+        y += 94
 
     # ============================ footer: name the baseline =======================
     y += 24
     s.append(f'<line x1="{X_NAME}" y1="{y-16}" x2="{W-34}" y2="{y-16}" stroke="{GRID}" stroke-width="1"/>')
-    text(X_NAME, y, "BASELINE — every number above is this stack and no other", size=11, weight="700", fill=INK)
-    for i, line in enumerate((
-        "OG-PHL calib/multi-industry-remittances  ·  ogcore 0.19.1+#1189+revert  ·  "
-        "CLEWs Philippines_v12_CALIBRATED  ·  scenario PEP vs Base",
-        "Effects: steady-state Y, % difference reform vs baseline (macro_table.csv, SS row).  "
-        "Axis is symmetric-log; linear would collapse eight rows onto zero.",
+    text(X_NAME, y, "BASELINE — every number above is this stack and no other  ·  derived from the run "
+                    "manifest, not retyped", size=11, weight="700", fill=INK)
+    footer = list(baseline_lines(man, SUPPLIED)) + [
+        "Effects: steady-state Y, % difference reform vs baseline (macro_table.csv, SS row). "
+        "Axis is symmetric-log; a linear one collapses eight rows onto zero.",
         "Channel rows derived from ogclews_link/channels.py @ a2fdb58 (byte-identical on main and "
-        "experiment/forest-conversion-carbon).",
-        "Composites and *_real experiments exist only on experiment/forest-conversion-carbon — "
-        "that branch produced the battery.",
-        "The energy channels exchange a LEVELIZED COST (the cost-of-electricity index, or an LCOE "
-        "reconstruction). Not a shadow price: the dual is opt-in and degenerate here.",
-    )):
-        text(X_NAME, y + 16 + i * 14, line, size=10.5, fill=MUTE if i else SUB)
-    y += 16 + 5 * 14 + 24
+        "experiment/forest-conversion-carbon); the composite and *_real experiments exist only "
+        "on that branch.",
+    ]
+    for i, line in enumerate(footer):
+        text(X_NAME, y + 16 + i * 14, line, size=10.5, fill=SUB if i < 1 else MUTE)
+    y += 16 + len(footer) * 14 + 24
 
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{int(y)}" '
             f'viewBox="0 0 {W} {int(y)}"><rect width="{W}" height="{int(y)}" fill="#FFFFFF"/><defs>'
@@ -279,7 +288,7 @@ def main() -> None:
     ap.add_argument("--channels", default=DEFAULT_CHANNELS)
     ap.add_argument("--runs", default=DEFAULT_RUNS)
     args = ap.parse_args()
-    render(parse_channels(args.channels), steady_state(args.runs), args.out)
+    render(parse_channels(args.channels), steady_state(args.runs), manifest(args.runs), args.out)
 
 
 if __name__ == "__main__":
