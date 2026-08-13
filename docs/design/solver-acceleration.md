@@ -91,6 +91,32 @@ Settled and not re-litigated: CBC beat HiGHS **dual simplex** 3.3× (136.9 s vs
 449.7 s, objectives agree to 2e-11 relative); simplex does not parallelize; CBC is
 the solver of record.
 
+### 3a. Rows banked from the 2026-08-13 infeasibility episode (coordinator's logs, all preserved)
+
+Root cause of the v18 PEP infeasibility, proven via Farkas ray (coordinator commit
+66140bd): the RE layer's NUCLEAR_CAPACITY_TARGET **equality** (1.2 GW by 2032, 2.4
+by 2035, DOE roadmap) collides with TAMaxCI[NU]=0 all years + v18's SC_0 envelope
+TAMaxCI[NUSMR]=0 through 2034 — zero nuclear buildable before 2035, 1.2 GW demanded
+in 2032. The Farkas ray is exactly those 12 rows. RE share floor, land account, and
+the whole patch layer: exonerated. v16 solved because envelopes did not exist yet.
+
+| Task | CBC (primal, default) | CLP dual simplex | HiGHS dual simplex |
+|---|---|---|---|
+| Solve feasible base LP to optimality | **136.9 s** | — | 449.7 s (3.3× slower) |
+| Prove the policy LP infeasible | 2 h, **no verdict** (timeout) | ~10 min to a perturbed claim | **6.5–10.3 s** (presolve off) |
+
+**Headline: solver ranking is verdict-dependent.** The best optimizer (CBC) is the
+worst infeasibility detector on this LP family, by three orders of magnitude.
+Diagnosis-instrument ranking from the episode: layer isolation → elastic relaxation
+→ Farkas ray; the elastic solve proved a *negative* (floor not the cause) in 6.5 s.
+
+**Orchestrator design rule (adopted for §4/§5):** in an iterated coupling loop,
+every perturbed LP gets a cheap feasibility screen (HiGHS dual simplex, presolve
+off, seconds) BEFORE the warm CBC re-solve — a perturbation that tips the case
+infeasible would otherwise cost hours of blind phase-1 grind. This also covers the
+emitted-channel edge cases (e.g. a large carbon penalty or demand shift pushing
+against envelopes).
+
 ## 4. Anderson outer loop (design note)
 
 PENDING — no implementation without Marcelo's go. Sketch: orchestrator wraps
