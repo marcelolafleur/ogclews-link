@@ -122,3 +122,22 @@ numbers final), Philippines_v18_REFLOOR, the Farkas artifacts. The moratorium ch
 to 2028 (DOE exemption window through 2027) is AGREED and applies at rebuild time.
 Meanwhile the solver-acceleration session runs its algorithm-alternatives review and
 builds the early-warning triage (see its charter).
+
+### 6.1 Marcelo's suggested nuclear fix (2026-08-13, FYI only — do NOT apply yet)
+
+Key reframing: TAMaxCI represents capacity COMMISSIONED, not construction starts — so a
+plant "built" in 2032 was under construction from the late 2020s, and zero-before-2032
+ceilings are consistent with the roadmap's construction lead times. Suggested RE-scenario
+nuclear ceilings (GW/yr of commissioned capacity):
+
+| years     | conventional nuclear | SMR |
+|-----------|----------------------|-----|
+| 2026-2031 | 0                    | 0   |
+| 2032-2039 | 1.2                  | 0.3 |
+| 2040-2053 | 1.2                  | 0.6 |
+
+This makes the equality targets reachable (1.2 GW commissioned in 2032; 2.4 GW by 2035
+via 1.2 conventional + SMR path) while keeping pre-2032 realism. It amends BOTH colliding
+sides: lifts the RE layer's zero-cap on conventional nuclear from 2032, and shapes the
+SC_0 SMR envelope. Belongs to the colleague's upstream fix / our rebuild — whoever
+implements first should also re-run the equality-vs-bounds linter check on the result.
