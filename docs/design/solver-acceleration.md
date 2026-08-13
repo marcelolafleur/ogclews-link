@@ -57,3 +57,40 @@ PENDING — no implementation without Marcelo's go. Sketch: orchestrator wraps
 {solve CLEWS warm → map channels → OG → emitted channels → re-perturb CLEWS} with
 Anderson mixing on the small exchanged vector (energy demand, discount rate, carbon
 penalty), reusing OG-Core's accelerator pattern (nu=0.2 standard).
+
+Pedigree worth citing in the note: this loop is structurally identical to
+self-consistent field (SCF) iteration in electronic-structure codes, whose standard
+accelerator (DIIS/Pulay mixing) *is* Anderson acceleration. Transferable SCF
+practice: short mixing history (3–8 iterates), damped plain iterations before
+Anderson switches on, restart the history when the residual jumps.
+
+## 5. Additions beyond the charter (from the 2026-08-13 physics/quantum survey)
+
+Two ideas adopted into the plan; neither is implemented yet.
+
+**(a) Inexact-solve tolerance schedule for the outer loop.** Standard practice in
+inexact Newton and SCF codes: early outer iterations do not need full-precision
+inner solves — tolerance tightens as the fixed point approaches. For the coupling
+loop this means early CLEWS re-solves may accept loose optimality (or an approximate
+first-order solve), with full CBC precision only for the final iteration(s), whose
+result is the only one anything downstream consumes. Potentially a larger win than
+the warm start itself; composes with it. Benchmark hook: measure CBC wall time vs.
+optimality tolerance (`-primalTolerance`/`-dualTolerance` or iteration caps) on the
+perturbed LPs.
+
+**(b) PDLP / GPU first-order solves as the warm-start fallback.** Restarted PDHG
+(Google's PDLP / cuPDLP line) is a primal-dual first-order method that scales to
+LPs far larger than ours and warm-starts trivially — the primal-dual iterate carries
+over directly, with none of the basis-transfer fragility (no dependence on stable
+row/column names). Low precision per iterate, which is exactly what the tolerance
+schedule in (a) wants for early iterations. Role here: fallback/hybrid if experiment
+1 finds LP names unstable across regenerations or basis restore fails on this LP —
+PDLP for early loop iterations, CBC cold for the final authoritative solve (CBC-cold
+stays solver of record regardless).
+
+Also on the record from the same survey: quantum approaches (annealing/QAOA/quantum
+IPMs) are not applicable to this problem — 410k continuous variables at ~3e-11
+relative precision is the worst profile for all of them (QUBO methods need binary
+encodings and penalty constraints; quantum LP solvers pay polynomially in 1/ε), and
+LP is in P so only polynomial speedups exist even in principle. Revisit only if the
+CLEWS side ever grows discrete unit-commitment-style decisions.
