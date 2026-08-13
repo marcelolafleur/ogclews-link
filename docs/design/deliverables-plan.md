@@ -88,6 +88,21 @@ handoffs; this file for truth.
    "0.19.1, 140 parameters"). In the brief's §8 as item 6. OWNER: comparative-methods
    session (claim scoping); digest itself is on Marcelo's queue (og-core-23).
 
+## Investigation backlog (approved directions, not blockers)
+
+- **Warm-started CLEWS solves for an iterated coupling loop** (Marcelo, 2026-08-13).
+  When the linkage runs as a loop (CLEWS → OG → emitted channels → CLEWS → …), each
+  round's LP differs from the last in a handful of coefficients; restoring the previous
+  optimal basis and letting dual simplex reoptimize typically cuts perturbed re-solves
+  10–100×. CLP supports basis save/restore. Pairs with Anderson acceleration on the
+  OUTER exchanged vector (energy demand, discount rate, carbon penalty) — the same
+  fixed-point accelerator OG-Core already uses internally, one level up. Together these
+  make a fully converged two-way coupling computationally cheap, which is the honest
+  future-work answer to "why one-pass today." Candidate paragraph for the methods
+  paper's future-work section (routed to the authoring session as a proposal).
+  Solver benchmarking already done (2026-08-13): CBC beat HiGHS dual simplex 3.3× on
+  our LP; simplex is inherently serial; parallelism comes from across-run fan-out.
+
 ## Interface contract for the visualization session
 
 - Channel definitions: `ogclews_link/channels.py` docstrings + `ogclews-link channels`
