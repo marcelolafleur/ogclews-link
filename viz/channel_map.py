@@ -51,6 +51,10 @@ CHANNEL_EXPERIMENT = {
 
 LINTHRESH = 0.01          # % ; below this the axis is linear, above it logarithmic
 
+# Outputs land in the repo's build/ regardless of where the script is invoked from -- a
+# cwd-relative default scatters figures into whatever directory you happened to be in.
+BUILD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build")
+
 
 def sym(v: float, span: float) -> float:
     """Symmetric-log position in [-span, span] for a percent deviation."""
@@ -303,8 +307,7 @@ def render(channels, results, man, out_path: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("-o", "--out", default=os.path.join(os.path.dirname(HERE_PARENT := os.path.dirname(
-        os.path.abspath(__file__))), "build", "channel-map-sketch.svg"))
+    ap.add_argument("-o", "--out", default=os.path.join(BUILD, "channel-map-sketch.svg"))
     ap.add_argument("--channels", default=DEFAULT_CHANNELS)
     ap.add_argument("--runs", default=DEFAULT_RUNS)
     args = ap.parse_args()

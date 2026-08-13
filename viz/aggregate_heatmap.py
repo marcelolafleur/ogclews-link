@@ -33,6 +33,9 @@ SUPPLIED = {
 COLS = ("Y", "C", "K", "L", "r", "w")
 LINTHRESH = 0.01
 
+# See channel_map.BUILD -- outputs go to the repo, not to the caller's cwd.
+BUILD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build")
+
 # Row order and grouping, so the grid reads as an argument rather than an alphabetical dump.
 GROUPS = [
     ("the coupled run and its energy composite", ["coupled", "energy_full_real"]),
@@ -148,7 +151,7 @@ def render(results, man, out_path: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("-o", "--out", default="build/aggregate-heatmap.svg")
+    ap.add_argument("-o", "--out", default=os.path.join(BUILD, "aggregate-heatmap.svg"))
     ap.add_argument("--runs", default=DEFAULT_RUNS)
     args = ap.parse_args()
     render(steady_state(args.runs), manifest(args.runs), args.out)
