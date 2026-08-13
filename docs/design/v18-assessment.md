@@ -110,3 +110,15 @@ Diagnosis instruments that worked: layer isolation by composition, elastic relax
 (names WHERE it binds -- here it proved a negative), Farkas dual ray (names the exact
 conflicting rows). All artifacts: Philippines_v18_PRTEST2/res/{Base_PRT2,PEP_PRT2,DIAG_*},
 Philippines_v18_REFLOOR/res/PEP_REFLOOR, scratchpad farkas_ray.py output.
+
+## 6. STATUS: PARKED (Marcelo, 2026-08-13 evening)
+
+The nuclear target/envelope collision goes to a colleague upstream; we WAIT — no
+feasibility-restoring patch of ours, no further v18 policy solves, no PR submission.
+The PR package (offshore + moratorium-2028 + EACR + the infeasibility certificate)
+stays staged locally until the colleague's fix lands; validation solves resume on the
+fixed case. Evidence frozen: Philippines_v18_PRTEST2 res/ dirs (Base_PRT2 reference
+numbers final), Philippines_v18_REFLOOR, the Farkas artifacts. The moratorium change
+to 2028 (DOE exemption window through 2027) is AGREED and applies at rebuild time.
+Meanwhile the solver-acceleration session runs its algorithm-alternatives review and
+builds the early-warning triage (see its charter).
