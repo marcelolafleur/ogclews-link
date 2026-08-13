@@ -42,6 +42,16 @@ supersedes the charter's "candidate paragraph for the methods paper" line.)
   the **BASE composition** of SOLVBENCH + perturbations (unaffected by the PEP
   finding); the policy-composition benchmark column waits for a feasible
   composition.
+- **Diagnostics outcome (coordinator, 2026-08-13 evening):** innocence matrix
+  complete — base, coal, and EV layers all innocent; **the RE layer alone is
+  guilty**. Useful cold-solve data points from the diagnostics (clp dual simplex,
+  single-threaded, machine under 2–3-way contention): DIAG_CP (BASE+COAL_PHASEOUT)
+  optimal 369,763,360.9 in 342 s; DIAG_EV (BASE+EV) optimal 369,741,573.8 in 460 s.
+  HiGHS 1.15.1 presolve on both PEP LPs: reduces 791,326→~216,957 rows in ~7 s, no
+  infeasibility proof (null verdict); PRTEST2 vs REFLOOR LPs differ by only 17
+  nonzeros. Elastic relaxation (slacks on the 34 RENEWABLES UDC rows, penalty
+  1e6/PJ, HiGHS 8 threads) running in the coordinator's lane — its slack pattern is
+  the infeasibility certificate + per-year deficits + a HiGHS benchmark point.
 - Harness: `experiments/solve_bench.py` (split genlp/solve, adapted from the ieem
   session's `solve_v18_headless.py`); perturbations: `experiments/perturb_case.py`.
 - HiGHS: highspy in `.venv-highs` (isolated venv in this worktree, python 3.9).
