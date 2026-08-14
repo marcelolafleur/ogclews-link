@@ -102,6 +102,27 @@ runs NAMES_A/NAMES_B):**
 PENDING — protocol: cold-solve saving basis (`-basisO`), perturb, regenerate LP,
 re-solve cold AND warm (`-basisI`), compare wall time / iterations / objective.
 
+Interim evidence (2026-08-13/14): the first warm attempt (NAMES_B from NAMES_A's
+basis, `cbc <lp> -basisI <bas> solve`) was lost to an overnight machine sleep, but
+its log showed the imported basis landing cbc near-optimal within ~26k iterations
+followed by 160k+ cleanup iterations — suspicion: cbc's presolve degrades an
+imported original-space basis (backlog 6.4). Controlled same-LP pair
+(cold control vs warm) re-running clean; presolve-avoiding variants queued:
+`cbc <lp> -basisI <bas> -presolve off -dualSimplex …` and standalone
+`clp <lp> -basisI <bas> -dualsimplex`. (cbc accepts clp verbs — coordinator tip.)
+
+### Decision table (assembling — engineering numbers, this hardware, this LP family)
+
+| Verdict needed | LP type | Recommended | Flags | Expected time | Evidence |
+|---|---|---|---|---|---|
+| Optimum of record | base, cold | **CBC default** | `cbc <lp> solve -printing all -solu <f>` | ~137–169 s | Base_PRT2 136.9 s; NAMES_A 168.8 s |
+| Optimum, cold | policy composition | CBC default | as above | ~342–460 s (clp dual observed) | DIAG_CP 342 s, DIAG_EV 460 s |
+| Fast feasibility screen | any | **HiGHS dual, presolve off, 120 s budget** | `triage_solve.py <lp>` | infeasible proof 6.5–10.3 s; feasible → undecided at budget | 3a; triage tool |
+| Infeasibility proof | any | HiGHS dual simplex, presolve off | as 3a | seconds | 3a |
+| Infeasibility LOCALIZATION | any | elastic relaxation (penalized slacks) | model-side | ~6.5 s observed | coordinator, 2026-08-13 |
+| Optimum, perturbed re-solve | any | PENDING exp 2–3 (warm CBC/clp variants) | — | — | — |
+| Static screen, no solve | composition | **preflight_composition.py** | milliseconds | ms | §7.2 acceptance |
+
 ## 3. Benchmark table
 
 PENDING — cold CBC / warm CBC per perturbation / HiGHS ipm+crossover (threads=12),
