@@ -134,13 +134,22 @@ not positional. All referenced names exist in both LPs (name sets proven
 identical). Yet V3 (clp `-basisI -dualsimplex` on NAMES_B) showed the same
 grinding trajectory as the naive path before being aborted for machine
 contention: near-optimal objective immediately, ~10k primal / ~185k dual
-infeasibilities at 27k iterations. Discriminating test queued for next all-quiet:
-**A→A round-trip** (NAMES_A restarted from its own basis) — ~0 iterations means
-the import machinery is name-clean and cross-LP transfer is the problem; a grind
-means COIN's basis import is unusable on this family full stop. Then V3/V2 A→B
-re-runs. If basis-file transfer is dead in all variants, the acceleration budget
-shifts to §5a (tolerance schedule) + §5b (PDLP iterate carry-over), and
-PYTHONHASHSEED pinning (§1) revives in-memory/positional strategies.
+infeasibilities at 27k iterations. Discriminating tests queued for next all-quiet (in order):
+1. **A→A round-trip, clp `-dualsimplex`** (NAMES_A restarted from its own basis).
+2. **A→A round-trip, clp `-presolve off -dualsimplex`** (coordinator's
+   refinement): if presolve-off reaches ~0 iterations while presolve-on grinds,
+   the verdict narrows to "dead only through presolve" — and the coupling loop
+   could standardize on presolve-off warm re-solves, since trivial iteration
+   counts beat presolve savings.
+3. **A→B** with whichever A→A variant verifies (the cross-LP transfer test).
+
+Verdict map: A→A ~0 iters (either variant) = import machinery clean → cross-LP
+transfer is testable; A→A grinds in both = COIN basis-file import unusable on
+this family full stop → acceleration budget shifts to §5a (tolerance schedule) +
+§5b (PDLP iterate carry-over), with PYTHONHASHSEED pinning (§1) reviving
+in-memory/positional strategies. Coordinator will amend the deliverables-plan
+investigation entry to match the verdict; the 19× negative is recorded either
+way.
 
 ### Reference LP families (never mix in one reproducibility row)
 
