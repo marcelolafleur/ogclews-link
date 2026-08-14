@@ -207,6 +207,21 @@ CLEWS side ever grows discrete unit-commitment-style decisions.
 
 In priority order:
 
+**6.1 MEASURED (first data point, 2026-08-14):** two clean cold CBC solves of the
+same BASE LP content (NAMES_A vs NAMES_B — identical name sets, term order
+permuted) land on **materially different optima**: objectives 369743573.32375342
+vs 369743573.32361239 (Δ1.4e-4 absolute, 4e-13 relative) but **61,161 solution
+entries differ (3.65%)**, relative L2 8.4e-5, and single activities swing 18×
+(RateOfActivity(RE1,12,MINPRCPHL,1,2033): 404.86 → 7,542.37). The degenerate
+optimal face is wide. Consequences: (a) any emitted channel reading activities
+from a degenerate group carries thousands-of-units solver noise between loop
+iterations before any perturbation; (b) tech/mode-level activity values quoted
+from ANY single record solve of this family are solver-arbitrary within the
+optimal face — only aggregates pinned by the optimum are stable; (c) warm starts
+as the stabilizer is now a testable, motivated hypothesis, not speculation.
+(Also observed: 2 of 1,677,254 names absent from one solution file — parse/print
+edge, immaterial, noted for honesty.)
+
 **6.1 Solution stability under degeneracy (the sleeper).** This LP is degenerate
 (degenerate shadow prices are on the coordination facts list; objective noise band
 ~7e-4..7e-3). Degenerate LPs have many optimal vertices; a *cold* re-solve after a
