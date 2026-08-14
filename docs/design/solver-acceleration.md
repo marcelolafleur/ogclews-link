@@ -222,6 +222,23 @@ as the stabilizer is now a testable, motivated hypothesis, not speculation.
 (Also observed: 2 of 1,677,254 names absent from one solution file — parse/print
 edge, immaterial, noted for honesty.)
 
+**Objective reproducibility anchor set** (same degenerate family, three
+independent cold CBC solves of the v18.0.0 BASE LP; coordinator bookkeeping,
+2026-08-14): NAMES_B 369743573.32361239 · Base_PRT2 369743573.32143748 · upstream
+v18.0.0 record 369743573.32256168 — span 2.2e-3 absolute, ~6e-12 relative. The
+OBJECTIVE is reproducible to ~1e-11 relative across vertex-lottery draws; the
+disaggregates are not. This pair of facts is the whole degeneracy story in two
+numbers.
+
+Downstream adoption (coordinator, same date): the GOLD battery's contribution
+table now separates PINNED quantities (objective; binding-constraint holds —
+moratorium coal, offshore cap, RE floor) from DEGENERACY-SENSITIVE disaggregates,
+with water/precip modes flagged as vertex-lottery territory; the EACR
+booked-carbon series (reads the forest allocation path; v18.0.1 pins cluster
+totals via TAL=TAU but the within-cluster mode split may stay degenerate) gets a
+skeptical eye, with solution_distance.py on standby for a same-LP pair if a
+number looks vertex-dependent.
+
 **6.1 Solution stability under degeneracy (the sleeper).** This LP is degenerate
 (degenerate shadow prices are on the coordination facts list; objective noise band
 ~7e-4..7e-3). Degenerate LPs have many optimal vertices; a *cold* re-solve after a
