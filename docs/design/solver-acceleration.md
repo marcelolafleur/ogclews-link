@@ -218,8 +218,8 @@ three-way solution distances → reset. Script:
 | Perturbation | Cold cbc | Warm clp (presolve off, basisI) | Objective |
 |---|---|---|---|
 | DR 0.05→0.052 (emit_discount_rate) | 156.4 s, 229,248 iters | **1.1 s solve, 859 iters** (~8 s wall incl. 774 MB read) | both 356975004.3 |
-| demand ×1.02 (emit_energy_demand) | PENDING (block mid-flight at yield) | — | — |
-| carbon 0→50 (emit_carbon_penalty) | HELD at yield boundary (coupled-estimation session launching); one ~5 min block remains | — | — |
+| demand ×1.02 (emit_energy_demand) | PENDING — first attempt killed at 51+ min (contention with the coupled session's 7-worker OG run stretched a ~156 s solve beyond usefulness); clean re-run queued for the next calm window | — | — |
+| carbon 0→50 (emit_carbon_penalty) | PENDING — same window | — | — |
 
 **DR stability three-way** (the 6.1 test on a genuinely changed LP): vs the
 unperturbed base vertex, cold changes 92,398 entries (5.51%, L2 1.054e6); warm
