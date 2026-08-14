@@ -105,8 +105,17 @@ handoffs; this file for truth.
   engineering write-up (docs/design/solver-acceleration.md), possibly a MUIOGO-facing
   technical note. At most, measured results might later earn one conceptual roadmap
   sentence — Marcelo's call then.
-  Solver benchmarking already done (2026-08-13): CBC beat HiGHS dual simplex 3.3× on
-  our LP; simplex is inherently serial; parallelism comes from across-run fan-out.
+  MEASURED (solver session, 2026-08-14): warm-starting WORKS via the presolve-off
+  recipe — basis written by the record solve (cbc -basisO), reimported with
+  clp -presolve off -basisI -dualsimplex: 0 iterations on identical content (~19x,
+  residual cost is LP file I/O), and it reproduces the SAME optimal vertex (rel L2
+  6.7e-15) where two cold solves differ in 61k entries — the vertex-lottery fix, which
+  is the coupling loop's convergence argument independent of speed. CAUTION on record:
+  the naive path (cbc -basisI ... solve, presolve on) is 19x COUNTERPRODUCTIVE — the
+  imported basis must never pass through presolve. Perturbed-LP benchmarks (the
+  realistic loop case) in progress. Earlier benchmarks: CBC beat HiGHS dual simplex
+  3.3x on our feasible LP; simplex is inherently serial; parallelism comes from
+  across-run fan-out; HiGHS is the verdict machine (infeasibility in ~10s).
 
 ## Interface contract for the visualization session
 
