@@ -111,6 +111,23 @@ imported original-space basis (backlog 6.4). Controlled same-LP pair
 `cbc <lp> -basisI <bas> -presolve off -dualSimplex …` and standalone
 `clp <lp> -basisI <bas> -dualsimplex`. (cbc accepts clp verbs — coordinator tip.)
 
+**MEASURED — the naive warm path is counterproductive, 19× (controlled same-LP
+pair, idle machine, 2026-08-14):**
+
+| NAMES_B (identical LP) | wall | iterations | objective |
+|---|---|---|---|
+| cold `cbc <lp> solve` | **129.9 s** | 222,027 | 369743573.32361239 |
+| warm `cbc <lp> -basisI <bas> solve` | **2,480.2 s** | 358,231 | 369743573.32368320 |
+
+The imported original-space basis (59.8 MB, from an optimal solve of the SAME LP
+content) makes cbc **19× slower with 61% more iterations**. Mechanism consistent
+with 6.4: cold cbc presolves 791k→217k rows and solves the reduced model; with an
+imported basis the solve runs against the full space and/or a degraded crash
+start. VERDICT: never use `-basisI … solve` on this family. Warm-start viability
+now rests on the explicit-algorithm variants (V2 cbc `-presolve off -dualSimplex`,
+V3 standalone clp `-dualsimplex`), measured next. (The warm objective is also a
+third distinct vertex draw within the noise band.)
+
 ### Reference LP families (never mix in one reproducibility row)
 
 **v18.0.0 family** (SOLVBENCH, PRTEST2): base objective 369743573.32±2.2e-3 —
