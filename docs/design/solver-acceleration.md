@@ -208,6 +208,32 @@ a large distance falsifies the decoupling reading).
 | Optimum, perturbed re-solve | any | PENDING exp 2–3 (warm CBC/clp variants) | — | — | — |
 | Static screen, no solve | composition | **preflight_composition.py** | milliseconds | ms | §7.2 acceptance |
 
+## 2a. Perturbation series (experiments 2–3) — warm vs cold on emitter-shaped changes
+
+Protocol per knob: perturb SOLVBENCH SC_0 → regenerate LP → cold cbc (record) →
+warm clp (presolve off, basis from the unperturbed NAMES_A record solve) →
+three-way solution distances → reset. Script:
+`experiments/run_perturbation_series.sh`.
+
+| Perturbation | Cold cbc | Warm clp (presolve off, basisI) | Objective |
+|---|---|---|---|
+| DR 0.05→0.052 (emit_discount_rate) | 156.4 s, 229,248 iters | **1.1 s solve, 859 iters** (~8 s wall incl. 774 MB read) | both 356975004.3 |
+| demand ×1.02 (emit_energy_demand) | PENDING (block mid-flight at yield) | — | — |
+| carbon 0→50 (emit_carbon_penalty) | HELD at yield boundary (coupled-estimation session launching); one ~5 min block remains | — | — |
+
+**DR stability three-way** (the 6.1 test on a genuinely changed LP): vs the
+unperturbed base vertex, cold changes 92,398 entries (5.51%, L2 1.054e6); warm
+changes 39,099 (2.33%, L2 1.050e6). The L2 mass — the genuine economic response
+to the DR change — is transmitted identically; cold adds ~53k entries of pure
+vertex-lottery churn on top. **Warm-starting transmits the real response and
+suppresses >half the spurious movement.** Cold-vs-warm on the perturbed LP:
+62,869 entries differ at relative L2 8.4e-5 (different vertices of the perturbed
+optimal face; warm picks the vertex-continuous one).
+
+**Loop per-iteration cost (DR-shaped change): ~8 s warm vs ~156 s cold (~20×),
+with the residual dominated by LP file I/O — the §6.2 patching idea would attack
+exactly that.**
+
 ## 3. Benchmark table
 
 PENDING — cold CBC / warm CBC per perturbation / HiGHS ipm+crossover (threads=12),
