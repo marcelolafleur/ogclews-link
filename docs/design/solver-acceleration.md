@@ -111,6 +111,36 @@ imported original-space basis (backlog 6.4). Controlled same-LP pair
 `cbc <lp> -basisI <bas> -presolve off -dualSimplex …` and standalone
 `clp <lp> -basisI <bas> -dualsimplex`. (cbc accepts clp verbs — coordinator tip.)
 
+### Reference LP families (never mix in one reproducibility row)
+
+**v18.0.0 family** (SOLVBENCH, PRTEST2): base objective 369743573.32±2.2e-3 —
+the anchor set in §6.1. Current benchmark series runs here.
+
+**v18.0.1 GOLD family** (Philippines_v18_GOLD = v18.0.1 + coordinator's three
+corrections, moratorium 2028; coordinator battery 2026-08-14, cbc 2.10.13,
+**5 solves concurrent → timings carry ~5× memory-bandwidth contention**):
+
+| Run | Objective | Wall |
+|---|---|---|
+| GOLD_BASE | 369743573.76858455 | 452 s |
+| GOLD_CP | 369762636.65183932 | 676 s |
+| GOLD_RE | 369754434.60797173 | 757 s |
+| GOLD_EV | 369741574.29423273 | 757 s |
+| GOLD_PEP | 369768776.18807554 | 795 s (first-ever solved full v18 policy composition) |
+
+Base objective is +0.45 vs the v18.0.0 family — REAL (the v18.0.1 land-water
+closure), so the two families are different populations. Objective decomposition
+closes: singles sum +27,924.3 vs stack +25,202.4, interaction −2,721.8
+(sub-additive). Decision-table reference rows rebase to GOLD after the current
+SOLVBENCH series completes.
+
+Coordinator's degeneracy observation to cross-check (planned): booked
+conversion-carbon is IDENTICAL (−104 Mt) across all five GOLD runs — reading:
+the v18.0.1 cluster pins collapsed the old land degeneracy and decoupled the
+land block from the energy layers. Falsifiable via solution_distance.py on
+land-tech activities across the five GOLD results (near-identical expected;
+a large distance falsifies the decoupling reading).
+
 ### Decision table (assembling — engineering numbers, this hardware, this LP family)
 
 | Verdict needed | LP type | Recommended | Flags | Expected time | Evidence |
