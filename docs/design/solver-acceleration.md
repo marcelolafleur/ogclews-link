@@ -128,6 +128,20 @@ now rests on the explicit-algorithm variants (V2 cbc `-presolve off -dualSimplex
 V3 standalone clp `-dualsimplex`), measured next. (The warm objective is also a
 third distinct vertex draw within the noise band.)
 
+**Basis-file forensics (no-solve, 2026-08-14):** `-basisO` writes a proper
+name-keyed MPS BAS file (`XL <column> <row>` pairs; 460,767 lines for this LP) —
+not positional. All referenced names exist in both LPs (name sets proven
+identical). Yet V3 (clp `-basisI -dualsimplex` on NAMES_B) showed the same
+grinding trajectory as the naive path before being aborted for machine
+contention: near-optimal objective immediately, ~10k primal / ~185k dual
+infeasibilities at 27k iterations. Discriminating test queued for next all-quiet:
+**A→A round-trip** (NAMES_A restarted from its own basis) — ~0 iterations means
+the import machinery is name-clean and cross-LP transfer is the problem; a grind
+means COIN's basis import is unusable on this family full stop. Then V3/V2 A→B
+re-runs. If basis-file transfer is dead in all variants, the acceleration budget
+shifts to §5a (tolerance schedule) + §5b (PDLP iterate carry-over), and
+PYTHONHASHSEED pinning (§1) revives in-memory/positional strategies.
+
 ### Reference LP families (never mix in one reproducibility row)
 
 **v18.0.0 family** (SOLVBENCH, PRTEST2): base objective 369743573.32±2.2e-3 —
