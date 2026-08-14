@@ -177,11 +177,20 @@ def zero_line(ax, axis="y", value=0.0):
 
 def label_ends(ax, points, dx=6, min_gap=None):
     """Direct end-of-line labels in the series color (kills the legend box). points: iterable
-    of (x, y, text, color). Caller should widen the right margin to fit. When ``min_gap`` (in
-    y-data units) is given, labels that would collide are nudged apart vertically (text only --
-    they still read by color), so converging lines stay legible."""
+    of (x, y, text, color). Caller should widen the right margin to fit. Labels that would
+    collide are nudged apart vertically (text only -- they still read by color), so converging
+    lines stay legible. ``min_gap`` is in y-data units; when omitted it is DERIVED from the
+    label font height, so overlap protection is on by default and cannot be forgotten."""
     pts = list(points)
     ys = [p[1] for p in pts]
+    if min_gap is None and len(pts) > 1:
+        # one line of 10pt text plus breathing room, expressed in y-data units
+        fig = ax.figure
+        gap_px = 14.0 * fig.dpi / 72.0
+        inv = ax.transData.inverted()
+        y0 = inv.transform((0, 0))[1]
+        y1 = inv.transform((0, gap_px))[1]
+        min_gap = abs(y1 - y0)
     if min_gap:
         order = sorted(range(len(pts)), key=lambda i: pts[i][1])
         cur = [pts[i][1] for i in order]
