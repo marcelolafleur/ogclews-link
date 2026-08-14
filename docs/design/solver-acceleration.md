@@ -134,22 +134,37 @@ not positional. All referenced names exist in both LPs (name sets proven
 identical). Yet V3 (clp `-basisI -dualsimplex` on NAMES_B) showed the same
 grinding trajectory as the naive path before being aborted for machine
 contention: near-optimal objective immediately, ~10k primal / ~185k dual
-infeasibilities at 27k iterations. Discriminating tests queued for next all-quiet (in order):
-1. **A→A round-trip, clp `-dualsimplex`** (NAMES_A restarted from its own basis).
-2. **A→A round-trip, clp `-presolve off -dualsimplex`** (coordinator's
-   refinement): if presolve-off reaches ~0 iterations while presolve-on grinds,
-   the verdict narrows to "dead only through presolve" — and the coupling loop
-   could standardize on presolve-off warm re-solves, since trivial iteration
-   counts beat presolve savings.
-3. **A→B** with whichever A→A variant verifies (the cross-LP transfer test).
+infeasibilities at 27k iterations. **RESOLVED (2026-08-14) — warm-starting WORKS; presolve was the killer.**
+Discriminating tests, idle machine:
 
-Verdict map: A→A ~0 iters (either variant) = import machinery clean → cross-LP
-transfer is testable; A→A grinds in both = COIN basis-file import unusable on
-this family full stop → acceleration budget shifts to §5a (tolerance schedule) +
-§5b (PDLP iterate carry-over), with PYTHONHASHSEED pinning (§1) reviving
-in-memory/positional strategies. Coordinator will amend the deliverables-plan
-investigation entry to match the verdict; the 19× negative is recorded either
-way.
+| Test | Command core | Wall | Iterations |
+|---|---|---|---|
+| A→A, presolve ON | `clp <lp> -basisI <bas> -dualsimplex` | 99 s | 51,206 |
+| A→A, presolve OFF | `clp <lp> -presolve off -basisI <bas> -dualsimplex` | **7 s** | **0** |
+| A→B (reordered twin), presolve OFF | same | **7 s** | **0** |
+
+**The verified warm-start recipe for this family:**
+```
+clp <lp.lp> -presolve off -basisI <basis.bas> -dualsimplex \
+    -printingOptions all -solution <out.txt>
+```
+with the basis produced by the solver of record's own run:
+`cbc <lp.lp> solve … -basisO <basis.bas>` (cbc postsolves the basis to original
+space correctly; it is a name-keyed MPS BAS file, so it survives the
+regeneration term-reordering, which only permutes order — names proven
+identical). ~7 s wall vs 129.9 s cold on identical LP content (~19×), and the
+7 s is almost entirely reading the 774 MB lp.lp — the solve itself is 0.43 s.
+COIN's presolve is what destroys an imported basis (both in cbc's `solve` path,
+19× slower than cold, and in clp with presolve on, 51k iterations); with
+presolve off the import is perfect.
+
+**Vertex identity (the 6.1 stabilizer claim, proven for the identical-LP case):**
+warm B lands on A's EXACT vertex — solution distance to A's cold solution:
+relative L2 6.7e-15, 104/1,677,254 entries differ, all at the 1e-6
+print-precision floor. Compare cold-vs-cold on the same pair: 61,161 entries
+changed, 18× activity swings. **Warm-starting eliminates the vertex lottery.**
+Perturbed-LP behavior (nonzero but small iteration counts expected) is
+experiments 2–3, next.
 
 ### Reference LP families (never mix in one reproducibility row)
 
