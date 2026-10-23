@@ -22,3 +22,11 @@ if r["match"] is False:
 
 SS values are recorded as scalars; TPI values as `t0 / ~10y / SS`. CEV/welfare is captured by
 the viz/report layer (`python -m ogclews_link.viz`), not here.
+
+## gold-coupled/ — the current GOLD for the coupled Philippines run
+
+`gold-coupled/macro_table.csv` (adopted 2026-10-23) is the reference a coupled run of the
+Philippines GOLD case should reproduce. It replaces the untracked v18 coupled table of
+2026-08-14. See `gold-coupled/README.md` for what changed (the linker's electricity price),
+how it was produced, and what it does not cover (`gold-battery.json` and `golden.json` are
+unchanged).

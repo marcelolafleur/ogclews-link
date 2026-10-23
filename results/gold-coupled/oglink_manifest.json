@@ -1,0 +1,121 @@
+{
+  "experiment": {
+    "name": "coupled",
+    "description": "The full coupled soft-link: the electricity price from CLEWS ('auto' -- the cost-of-electricity"
+  },
+  "country": "Philippines",
+  "un_code": "608",
+  "scenario": {
+    "name": "PEP_vs_Base",
+    "base_dir": "/Users/marcelolafleur/.muiogo/clews-regenerated/Philippines_v18_GOLD-v57-results-regenerated-2e1f29a9/GOLD_BASE/csv",
+    "reform_dir": "/Users/marcelolafleur/.muiogo/clews-regenerated/Philippines_v18_GOLD-v57-results-regenerated-2e1f29a9/GOLD_PEP/csv"
+  },
+  "baseline_dir": "/Users/marcelolafleur/.muiogo/oglink-runs/final-8ab279ed-v57/_og_baseline_cache/og-phl-0.1.1-ogphl_multisector_default_parameters",
+  "gbd_csv": "/Users/marcelolafleur/Projects/MUIOGO-worktrees/linker-in-muiogo/oglink/IHME-GBD_2023_DATA/IHME-GBD_2023_DATA-a2dc02fe-1.csv",
+  "concordance": {
+    "energy_industry_index": 2,
+    "energy_good_index": 1,
+    "unavailable": {}
+  },
+  "channels": [
+    {
+      "id": "energy_cost_push"
+    },
+    {
+      "id": "energy_price"
+    },
+    {
+      "id": "investment"
+    },
+    {
+      "id": "emit_carbon_penalty"
+    },
+    {
+      "id": "health"
+    },
+    {
+      "id": "emit_discount_rate"
+    },
+    {
+      "id": "emit_energy_demand"
+    }
+  ],
+  "clews_run": null,
+  "og_model": {
+    "repo": "og-phl",
+    "package": "ogphl",
+    "version": "0.1.1",
+    "env_python": "/Users/marcelolafleur/Projects/OG-PHL/.venv/bin/python"
+  },
+  "timestamp": "2026-10-23T17:55:25.576013+00:00",
+  "provenance": [
+    {
+      "channel": "energy_price_source",
+      "provenance_only": true,
+      "note": "price-source resolution (provenance, not a channel)",
+      "requested": "auto",
+      "kind": "lcoe",
+      "base": "ProductionByTechnologyByMode",
+      "reform": "ProductionByTechnologyByMode",
+      "busbar": "PHL_POW_ELE"
+    },
+    {
+      "channel": "energy_cost_push",
+      "phi": [
+        0.0024656569214512153,
+        0.04225352112676056,
+        0.0,
+        0.041916167664670656,
+        0.002548582351067219,
+        0.003677646306363927,
+        0.01632191338073691,
+        0.011773229487411701
+      ],
+      "max_haircut_0": 0.005405680382339684,
+      "n_industries_hit": 7
+    },
+    {
+      "channel": "energy_price",
+      "tau_c_energy_0": 0.2536592118831218,
+      "dtau_mean": 0.11048662983385744,
+      "energy_subsistence_floor": 0.0,
+      "recycled_pct_gdp": 0.0008004117720909143
+    },
+    {
+      "channel": "investment",
+      "target": "alpha_I",
+      "scope": "public_infrastructure",
+      "persist": false,
+      "cumulative_pct_gdp": 0.017463847053726167,
+      "peak_pct_gdp": 0.0018682933275563256
+    },
+    {
+      "channel": "emit_carbon_penalty",
+      "carbon_price_mean": 50.0,
+      "species_in_export": true
+    },
+    {
+      "channel": "health",
+      "emissions_change": -0.08618510019464609,
+      "emissions_species": "PM2_5",
+      "dose_response_M": 0.082,
+      "gbd_source": true,
+      "mortality_excess_deaths": -310.61179672505517,
+      "target_source": "GBD total x M x emissions change",
+      "profile_source": "GBD ambient-PM2.5 deaths-by-age",
+      "morbidity_benefit": 4.8973260229539516e-05,
+      "morbidity_response": 0.006929676701648062,
+      "morbidity_profile_source": "GBD YLD-by-age (working-age causes)"
+    },
+    {
+      "channel": "emit_discount_rate",
+      "og_rate_series": "market_return",
+      "clews_discount_rate": 0.07756309442902846
+    },
+    {
+      "channel": "emit_energy_demand",
+      "og_activity": "sector_output",
+      "mean_ratio": 0.9447852915006892
+    }
+  ]
+}
