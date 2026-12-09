@@ -33,6 +33,10 @@ def main(argv=None):
     rp.add_argument("--rebuild-baseline", action="store_true",
                     help="force a fresh baseline solve, ignoring any cached one (e.g. to pick up newer "
                          "UN demographics or a re-baked calibration)")
+    rp.add_argument("--og-baseline", default=None,
+                    help="a SOLVED OG baseline run folder (model_params.pkl, SS/, TPI/), e.g. a country "
+                         "example's OUTPUT_BASELINE or a MUIOGO OG run: the coupled run uses that model as "
+                         "is. Without it, a baseline is built from the country's files (fallback).")
     rp.add_argument("--clews-base", default=None,
                     help="CLEWS baseline scenario dir (overrides $OGLINK_CLEWS_BASE / the MUIOGO-install "
                          "resolution); e.g. <MUIOGO>/WebAPP/DataStorage/<case>/res/<run>/csv")
@@ -158,7 +162,17 @@ def main(argv=None):
                                   config_file=args.countries)
         print(f"Country: {country.name} (un {country.un_code}, OG model {country.og_repo})")
         cfg = runtime.RunnerConfig(num_workers=args.workers, show_progress=not args.no_progress,
-                                   rebuild=args.rebuild_baseline)
+                                   rebuild=args.rebuild_baseline, og_baseline_run=args.og_baseline)
+        if args.og_baseline:            # fail fast, before any subprocess: is it a solved baseline run?
+            missing = [f for f in ("model_params.pkl", os.path.join("SS", "SS_vars.pkl"))
+                       if not os.path.exists(os.path.join(args.og_baseline, f))]
+            if missing:
+                raise SystemExit(f"--og-baseline {args.og_baseline} is not a solved OG baseline run: missing "
+                                 f"{', '.join(missing)}. Point it at a folder OG-Core's runner wrote.")
+            print(f"OG baseline: the solved run {os.path.abspath(args.og_baseline)} (used as is)")
+        else:
+            print("OG baseline: built from the country's files (fallback; pass --og-baseline to use a "
+                  "solved run as is)")
         # CLEWS scenario source: CLI flag > env / MUIOGO-install resolution (country.clews_scenario_dir)
         if args.clews_base:
             country.scenario.base_dir = args.clews_base
@@ -210,7 +224,8 @@ def main(argv=None):
                     "LCOE CSVs; set busbar_electricity for the country. (The EBb4 marginal is NOT an 'auto' "
                     "source -- it is a degenerate short-run price, opt-in via kind='marginal' only.)")
         og_model = {"repo": entry.key, "package": entry.package, "version": entry.version,
-                    "env_python": entry.env_python}
+                    "env_python": entry.env_python,
+                    "baseline_run": os.path.abspath(args.og_baseline) if args.og_baseline else None}
         ctx = framework.run(
             exp, country,
             export_baseline=partial(runtime.export_baseline, cfg=cfg),

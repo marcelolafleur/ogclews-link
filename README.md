@@ -84,6 +84,9 @@ uv run oglink run coupled \
   --clews-reform ../Philippines_v9/res/PEP_v9/csv \
   --out ./oglink_runs
 ```
+- To couple to an OG baseline exactly as its owner built and solved it, add
+  `--og-baseline <solved run folder>` (for example the country's `OUTPUT_BASELINE`). This is the
+  recommended way: without it the link builds its own baseline from the country's files.
 - About **20 minutes** the first time (baseline + reform); it prints solver iterations throughout.
   Later runs reuse the baseline and take ~8 minutes.
 - If it asks for a UN API token, press return — none is needed.

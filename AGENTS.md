@@ -34,9 +34,13 @@ ran stale code via import shadowing (2026-07-07) — these are load-bearing, not
 
 - **link env**: numpy/pandas only — NO ogcore. It subprocesses the OG model's own interpreter
   (from the registry) for every solve. Nothing about a solve should import ogcore in the link env.
-- **OG model env**: the registry entry's `env_python` (e.g. OG-PHL's worktree venv). The calibration
-  the runner loads is the registry entry's `calibration` (PHL: the discovered M=8 multisector file).
-  M=4 aggregations are dead — the link never authors one; it discovers and loads the country's own file.
+- **OG model env**: the registry entry's `env_python` (e.g. OG-PHL's worktree venv).
+- **OG baseline: use the model as its owner built it.** Pass `--og-baseline <solved run folder>` (a
+  folder OG-Core's runner wrote: `model_params.pkl`, `SS/`, `TPI/` — a country example's
+  `OUTPUT_BASELINE`, or a MUIOGO OG run). The link copies that run's saved model and changes it only by
+  direct assignment, so the baseline's population, calibration and adjustments are exactly the run's.
+  Without it, the link builds a baseline from the country's files (the older fallback, which replaces the
+  country's calibrated demographics with its own download; see `docs/design/boundary-check-2026-12.md`).
 - **CLEWS inputs**: MUIOGO run-output csv dirs (`.../DataStorage/<case>/res/<run>/csv`), passed
   explicitly via `--clews-base/--clews-reform` (or `$OGLINK_CLEWS_BASE/REFORM`). Do not export those
   env vars globally in a shell that will also run pytest — two tests change behavior when real CLEWS

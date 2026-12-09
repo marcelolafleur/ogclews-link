@@ -75,3 +75,24 @@ electricity at industry 2). Fix: prefer an `upstream` remote when one exists.
 
 Transition-path output keys the reports read, and channel behaviour on the new calibrations: those
 need solves, which this check deliberately avoided.
+
+## Resolution (2026-12-09)
+
+Sections 3 and 4 are resolved by design rather than patched: the link no longer needs to build a
+country's baseline. `--og-baseline <solved run folder>` couples to a run as its owner built and solved it
+(the country's own script, or a MUIOGO OG run, including the user's adjustments): the OG side exports the
+run's saved model and results without rebuilding or re-solving (`og_runner load-baseline`), reforms start
+from a copy of that saved model, and every change -- channels and the health shock -- is a direct
+assignment. The population, calibration and solver aids (warm start included) are therefore whatever the
+baseline run used. The health channel downloads only its raw rates (`_demog.health_rates`), never the
+model's population. Verified on OG-ETH's 7-industry baseline without solving: the export took under 2
+seconds, the reform's population is identical to the calibrated one, and a 300-death health shock moved
+mortality by about 5e-6.
+
+Found during that verification and fixed: the OG side looked for the industry and good lists only at a
+country package's top level, which OG-ETH does not use, so every energy channel would have skipped for
+Ethiopia even though the link-side model list called it couplable. Both lookups now also read
+`<pkg>.constants` (`og_runner._country_dicts`); Ethiopia's electricity resolves to industry 2, good 1.
+
+Still open: the boundary tests' stale-fork reference (section 5), and the health marginal is computed
+with OG-Core's plain demographics, without the country's income-group differences.
