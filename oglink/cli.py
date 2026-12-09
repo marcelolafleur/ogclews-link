@@ -39,16 +39,17 @@ def main(argv=None):
                     help="a SOLVED OG baseline run folder (model_params.pkl, SS/, TPI/), e.g. a country "
                          "example's OUTPUT_BASELINE or a MUIOGO OG run: the coupled run uses that model as "
                          "is. Without it, a baseline is built from the country's files (fallback).")
-    rp.add_argument("--pm25-shares", default=None,
-                    help="this run's shares (%%) of PM2.5 by source, replacing the country's: a single "
-                         "number (%% from the sources CLEWS models) or a CSV with columns "
-                         "sector,share_pct[,year] (see DATA.md)")
+    rp.add_argument("--params", default=None,
+                    help="this run's linker settings file: a JSON object holding only the settings it "
+                         "changes (see oglink/data/oglink_default_parameters.json). Default: "
+                         "oglinkParams.json in the --clews-run folder, if present")
     rp.add_argument("--clews-base", default=None,
                     help="CLEWS baseline scenario dir (overrides $OGLINK_CLEWS_BASE / the MUIOGO-install "
                          "resolution); e.g. <MUIOGO>/WebAPP/DataStorage/<case>/res/<run>/csv")
     rp.add_argument("--clews-reform", default=None, help="CLEWS reform scenario dir (the reform side)")
     rp.add_argument("--clews-run", default=None,
-                    help="CLEWS/MUIOGO run dir recorded in the manifest for provenance")
+                    help="CLEWS/MUIOGO run dir: recorded in the manifest, and where the run's linker "
+                         "settings file (oglinkParams.json) is looked for")
 
     import os as _os
     wb = sub.add_parser("writeback", help="apply identified OG demand feedback through MUIOGO")
@@ -198,20 +199,31 @@ def main(argv=None):
         if getattr(country, "gbd_burden_csv", None) is None:
             print("health data: no GBD export on disk -> the health channel will SKIP this run "
                   "(everything else proceeds). To enable it, download the extract per DATA.md.")
-        # Where the country's PM2.5 comes from, by source: run flag > countries entry > bundled default.
-        # Resolved (and checked) now, before any solve, and kept on the country for the health channel.
-        from .pm25_shares import resolve_source_shares
+        # The linker's settings: defaults < the country's entry < this run's parameters file. Checked now,
+        # before any solve, and attached to the country so every channel reads the same values.
+        from . import parameters as _parameters
+        params_file = _parameters.run_file_for(args.params, args.clews_run)
         try:
-            shares = resolve_source_shares(country, run_spec=args.pm25_shares)
+            link_params = _parameters.resolve(country, run_file=params_file)
         except (OSError, TypeError, ValueError) as e:
-            raise SystemExit(f"PM2.5 source shares: {e}") from e
+            raise SystemExit(f"linker settings: {e}") from e
+        country.link_parameters = link_params
+        changed = link_params.changed()
+        print("Linker settings: defaults" + "".join(
+            f"; {'countries entry' if layer == 'country' else params_file} changes {', '.join(names)}"
+            for layer, names in changed.items()))
+        shares = link_params.shares
         if shares is None:
-            print(f"PM2.5 source shares: none for {country.name} (no row in the bundled table and no "
-                  "override); set pm25_source_shares or pm25_shares_area, or pass --pm25-shares")
+            print(f"PM2.5 source shares: none for {country.name} (no row in the bundled table); set "
+                  "pm25_shares_area or pm25_source_shares")
         else:
-            country.pm25_source_shares = shares
-            print(f"PM2.5 source shares: {shares.layer} layer, {shares.source}; "
-                  f"{shares.not_attributed(country.scenario.og_start_year):.1f}% not attributed")
+            for step in shares.steps:
+                scaled = step.get("others_scaled_by")
+                print(f"PM2.5 source shares: {step['layer']} -- {step['how']}"
+                      + (f" ({step['source']})" if "source" in step else "")
+                      + (f", other sectors scaled by {scaled:.3f}" if isinstance(scaled, float) else ""))
+            print(f"PM2.5 source shares: {shares.not_attributed(country.scenario.og_start_year):.1f}% "
+                  "not attributed to any listed source")
         entry = registry.lookup(country)    # OG-model provenance for the manifest (and fail-fast)
         # FAIL-FAST, not warn-then-burn: an experiment that unconditionally sources the energy price
         # (its source calls _auto_price_ratio) needs a LEVELIZED 'auto' source in BOTH scenario dirs --
@@ -278,7 +290,7 @@ def main(argv=None):
                                       clews_run=args.clews_run, og_model=og_model,
                                       baseline_dir=baseline_dir, gbd_csv=country.gbd_burden_csv,
                                       versions=versions,
-                                      pm25_shares=shares.record() if shares is not None else None)
+                                      link_parameters=link_params.record())
         print("Wrote run manifest:", manifest)
         return
 

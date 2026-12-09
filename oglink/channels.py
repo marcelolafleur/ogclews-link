@@ -460,7 +460,7 @@ def emit_discount_rate(ctx, *, og_rate_series="market_return", rate_form="first_
 def health(ctx, *, enable_mortality=True, enable_morbidity=True, mortality_target_deaths=None,
            total_attributable_deaths=None, emissions_to_deaths_multiplier=None,
            morbidity_productivity_elasticity=0.01, mortality_profile_path=None, morbidity_profile=None,
-           phase_in_periods=5, n_working_age_ability_types=7):
+           phase_in_periods=None, n_working_age_ability_types=7):
     r"""CLEWS PM2.5 emissions change -> calibrated dose-response -> OG mortality/morbidity (clews->og).
 
     Scales by the PM2.5 (not CO2e) reform/base emission ratio and the per-country multiplier
@@ -485,13 +485,17 @@ def health(ctx, *, enable_mortality=True, enable_morbidity=True, mortality_targe
         morbidity_productivity_elasticity (float): peak per-person productivity haircut; GBD overrides it.
         mortality_profile_path (str or None): a file with the mortality age profile (else GBD/placeholder).
         morbidity_profile (array_like or None): the morbidity age shape (else GBD/uniform).
-        phase_in_periods (int): MODEL periods to ramp the effect over.
+        phase_in_periods (int or None): MODEL periods to ramp the effect over; None -> the linker setting
+            ``health_phase_in_periods`` (default 5; see oglink/data/oglink_default_parameters.json).
         n_working_age_ability_types (int): leading J columns of the (T,S,J) e-array treated as working-age.
     Returns:
         dict: provenance -- emissions_change, dose_response_M, mortality_excess_deaths, morbidity_benefit, ...
     """
     c = ctx.country
     p = ctx.og_reform
+    if phase_in_periods is None:
+        from .parameters import get as _setting
+        phase_in_periods = int(_setting(c, "health_phase_in_periods"))
     species = getattr(c, "health_emission", None)
     # SKIP (recorded, loud), don't crash, when this CLEWS case cannot drive the health channel at all:
     # no emissions export (FileNotFoundError), or no species matching country.health_emission

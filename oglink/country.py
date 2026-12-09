@@ -7,7 +7,7 @@ import csv
 import glob
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .contract import ScenarioPair, UnitMap
 
@@ -76,14 +76,15 @@ class CountryConfig:
     # data/pm25_health.json + docs/design/emissions-to-health-dose-response.md. None -> channel warns and
     # falls back to M=1.0 (naive 1:1).
     pm25_dose_response: float | None = None
-    # Where the country's PM2.5 comes from, by source (see oglink/pm25_shares.py). None -> the bundled
-    # McDuffie et al. 2021 row for the country. Otherwise a single number (% from the sources CLEWS
-    # models), sector numbers {"sector": %}, or a CSV path (sector,share_pct[,year]); a relative path in
-    # a countries JSON is read from that file's folder. Replaces the default; never merges into it.
-    pm25_source_shares: object = None
-    # Which row of the McDuffie table the default uses (a country, region or sub-national area such as
-    # "Manila"). None -> the country's name.
-    pm25_shares_area: str | None = None
+    # The linker settings this country changes from oglink/data/oglink_default_parameters.json, e.g.
+    # {"pm25_source_shares": {"energy": 12.0}}: only what differs (see oglink/parameters.py). A countries
+    # file gives them as the entry's "parameters" block; a relative file path in it is read from that
+    # file's folder (parameters_folder, set when the file is loaded).
+    parameters: dict = field(default_factory=dict)
+    parameters_folder: str | None = None
+    # The run's resolved settings (defaults + this country + the run's parameters file), attached by the
+    # CLI before any solve so every channel reads the same values. Not a countries-file key.
+    link_parameters: object = field(default=None, repr=False, compare=False)
 
     def is_power(self, tech: str) -> bool:
         if not self.power_prefix:
@@ -249,6 +250,17 @@ def config_from_dict(d: dict) -> CountryConfig:
     if unknown:
         raise ValueError(f"country entry {name!r} has unknown key(s) {unknown}; "
                          f"valid fields: {sorted(known - {'units', 'scenario'})}")
+    for internal in ("link_parameters", "parameters_folder"):   # set by the linker, not by a user
+        if internal in d:
+            raise ValueError(f"country entry {name!r}: {internal!r} is set by the linker, not in a "
+                             "countries file")
+    if "parameters" in d:
+        from .parameters import check_layer
+        try:
+            check_layer(d["parameters"] or {}, f"countries entry for {name}")
+        except (TypeError, ValueError) as e:
+            raise ValueError(str(e)) from e
+        d["parameters"] = dict(d["parameters"] or {})
     if "public_power_markers" in d:
         d["public_power_markers"] = tuple(d["public_power_markers"])
     if "gbd_burden_csv" not in d:
@@ -314,14 +326,8 @@ def country_registry(config_file=None) -> dict:
             try:
                 if not isinstance(entry, dict):
                     raise ValueError(f"entry {entry!r} is not an object")  # noqa: TRY004 -- funneled into the ValueError handler below
-                shares = entry.get("pm25_source_shares")
-                if isinstance(shares, str) and not os.path.isabs(os.path.expanduser(shares)):
-                    try:
-                        float(shares)
-                    except ValueError:      # a relative shares file: read from the countries file's folder
-                        entry = {**entry, "pm25_source_shares":
-                                 os.path.join(os.path.dirname(os.path.abspath(path)), shares)}
                 obj = config_from_dict(entry)
+                obj.parameters_folder = os.path.dirname(os.path.abspath(path))  # relative files in it
             except ValueError as e:
                 _bad(f"countries file {path!r}: {e}", e)
                 continue

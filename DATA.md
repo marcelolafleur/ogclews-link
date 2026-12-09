@@ -86,31 +86,53 @@ found identical. Areas with no estimate in the source (for example Suva) show `-
 To re-check, download the spreadsheet from the link in the provenance file and run
 `tests/test_source_shares_data.py` with `OGLINK_MCDUFFIE_XLSX` set to its path.
 
-## Using your own source shares
+## Changing the linker's settings, including the source shares
 
-The bundled table is the default. A user can replace it with their own figures, for example from a
-national source-apportionment study, in one of two places. The later one wins:
+The linker's adjustable settings work the way OG-Core's parameters do. Every setting, with a plain
+description, its allowed range and its default, is in `oglink/data/oglink_default_parameters.json`.
+You change a setting by writing only that setting, in one of two places; the later one wins:
 
-1. **For a country**, set `pm25_source_shares` in its entry of the countries file. A relative file path
-   is read from the countries file's folder. `pm25_shares_area` instead picks a different row of the
-   bundled table, such as a city (`"Manila"`) for a sub-national CLEWS case.
-2. **For one run**, pass `--pm25-shares <number or CSV>` to `oglink run`.
+1. **For a country:** a `"parameters": {...}` block in the country's entry of the countries file.
+2. **For one run:** a file `oglinkParams.json` in the CLEWS run folder (the folder passed as
+   `--clews-run`, where MUIOGO keeps each run), found automatically, just as MUIOGO keeps `ogcParams.json`
+   for OG runs. Outside MUIOGO, `oglink run --params <file>` names the file instead.
 
-The figures can take three forms:
+For example, an `oglinkParams.json` that raises power's share of the air to 15% and phases the health
+effects in over 8 years:
 
-| Form | Example | Meaning |
-| --- | --- | --- |
-| One number | `31.6` | % of PM2.5 from all the sources CLEWS models, taken together; CLEWS's own emissions mix splits it |
-| Sector numbers (countries file) | `{"energy": 12.0, "road_transport": 6.5}` | % by sector; sectors not named are treated as unchanged |
-| CSV file | `sector,share_pct` rows, optionally with a `year` column | as above; with years, shares change linearly between the years given |
+```json
+{"pm25_source_shares": {"energy": 15}, "health_phase_in_periods": 8}
+```
 
-Your figures **replace** the default, never top it up. Shares from two different studies describe two
-different splits of the air, and mixing them can double-count a source. Before any model solves, the run
-checks the figures: every share is a number between -100 and 100 (small negative shares are legitimate
-and appear in McDuffie's table), they add up to at most 100, no sector appears twice, and with years every
-year lists the same sectors. A mistake stops the run with a plain message. The run prints which layer it
-used and how much of the air no listed sector accounts for. The run record (`oglink_manifest.json`,
-`pm25_source_shares`) stores the layer, the source, the file's fingerprint and the shares themselves.
+Keys starting with `_` are comments. Before any model solves, the run checks every setting: an unknown
+name (with a "did you mean"), a wrong type or a value outside its range stops the run with a plain
+message. The run prints which settings each layer changed, and the run record (`oglink_manifest.json`,
+`link_parameters`) stores every final value and the layer that set it.
+
+**The source shares** (`pm25_source_shares`) start from the McDuffie row for the country, or for the
+area named by `pm25_shares_area`, such as `"Manila"` for a city-level CLEWS case. Each layer *changes*
+the shares below it:
+
+- The sectors it names are set exactly.
+- The other sectors keep their proportions to each other and are scaled so the total stays the same. The
+  shares already add up to about 100%, so raising one means the rest must shrink. The run prints the
+  scale factor (0.942 for raising the Philippines' energy share from 9.8% to 15%).
+- A group name sets several McDuffie sectors at once, in their existing ratio: `energy` (coal + non-coal),
+  `industry`, `residential` (coal, biofuel, other), `transport` (road + non-road) and `dust`.
+- A value can be a path through time, `{"energy": {"2020": 10, "2040": 20}}`: linear between the years
+  given, flat outside them.
+- A name that is not a sector or group of the shares below is refused, which catches typos.
+
+The shares can also come as a CSV file with columns `sector,share_pct` (optionally `year`). A relative
+path is read from the folder of the file that names it. Two cases **replace** the shares instead of
+changing them:
+
+- a single number, such as `31.6`: the share of PM2.5 from all the sources CLEWS models, taken together;
+- `"pm25_source_shares_replace": true` in the same layer, for a complete study with its own sector list.
+
+Shares are percentages between -100 and 100; small negative shares are legitimate and appear in
+McDuffie's table. They must add up to at most 100. What no listed sector accounts for is treated as
+unchanged by the policy.
 
 ## Checks
 
@@ -127,4 +149,5 @@ country mortality and labour inputs. These checks do not launch an optimizer.
 
 `test_source_shares_data.py` pins the McDuffie table to its recorded fingerprint, checks that each
 area's source shares add up to 100, and checks that `pm25_health.json` quotes the table correctly.
-`test_pm25_shares.py` checks the default, the override layers and the checks on user figures.
+`test_parameters.py` and `test_pm25_shares.py` check the settings layers, how shares are changed or
+replaced, and the checks on user settings.
