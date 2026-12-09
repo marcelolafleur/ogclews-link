@@ -68,6 +68,24 @@ validate the mortality age support and morbidity inputs. Explicit `gbd_burden_cs
 `None`, override discovery. A new country's multiplier needs its own sourced calibration; the existing
 fallback to a multiplier of 1.0 is approximate and produces a warning.
 
+## Source shares of ambient PM2.5 (McDuffie et al. 2021)
+
+`oglink/data/mcduffie2021_pm25_source_shares.csv` gives, for 2017, the share of population-weighted
+ambient PM2.5 that comes from each of 20 emission sources (power, industry, road and non-road transport,
+household fuels, agriculture, dust and others) for world regions, 204 countries and some sub-national
+areas. It is taken from Supplementary Data 1 of McDuffie et al. (2021), *Nature Communications* 12,
+3594, [doi:10.1038/s41467-021-23853-y](https://doi.org/10.1038/s41467-021-23853-y), published under
+CC BY 4.0.
+
+`oglink/data/mcduffie2021_provenance.json` records the download link, the fingerprints (SHA-256) of
+both the published spreadsheet and our table, and what was changed. In short, every kept value is the
+published one. We dropped confidence bounds and disease-specific columns and added one summed column,
+`energy_total_pct`. On 2026-12-09 all 425 rows were compared cell by cell with the published sheet and
+found identical. Areas with no estimate in the source (for example Suva) show `-` throughout.
+
+To re-check, download the spreadsheet from the link in the provenance file and run
+`tests/test_source_shares_data.py` with `OGLINK_MCDUFFIE_XLSX` set to its path.
+
 ## Checks
 
 From the repository root, with MUIOGO's Python and declared dependencies:
@@ -80,3 +98,6 @@ PYTHONPATH=oglink .venv/bin/python -m pytest -c oglink/pytest.ini oglink/tests
 unique record keys, finite values and uncertainty bounds, disjoint mortality age-bin totals, mortality
 and morbidity profiles, and the complete result-reading path from synthetic CLEWS emissions to real
 country mortality and labour inputs. These checks do not launch an optimizer.
+
+`test_source_shares_data.py` pins the McDuffie table to its recorded fingerprint, checks that each
+area's source shares add up to 100, and checks that `pm25_health.json` quotes the table correctly.
