@@ -39,6 +39,10 @@ def main(argv=None):
                     help="a SOLVED OG baseline run folder (model_params.pkl, SS/, TPI/), e.g. a country "
                          "example's OUTPUT_BASELINE or a MUIOGO OG run: the coupled run uses that model as "
                          "is. Without it, a baseline is built from the country's files (fallback).")
+    rp.add_argument("--pm25-shares", default=None,
+                    help="this run's shares (%%) of PM2.5 by source, replacing the country's: a single "
+                         "number (%% from the sources CLEWS models) or a CSV with columns "
+                         "sector,share_pct[,year] (see DATA.md)")
     rp.add_argument("--clews-base", default=None,
                     help="CLEWS baseline scenario dir (overrides $OGLINK_CLEWS_BASE / the MUIOGO-install "
                          "resolution); e.g. <MUIOGO>/WebAPP/DataStorage/<case>/res/<run>/csv")
@@ -194,6 +198,20 @@ def main(argv=None):
         if getattr(country, "gbd_burden_csv", None) is None:
             print("health data: no GBD export on disk -> the health channel will SKIP this run "
                   "(everything else proceeds). To enable it, download the extract per DATA.md.")
+        # Where the country's PM2.5 comes from, by source: run flag > countries entry > bundled default.
+        # Resolved (and checked) now, before any solve, and kept on the country for the health channel.
+        from .pm25_shares import resolve_source_shares
+        try:
+            shares = resolve_source_shares(country, run_spec=args.pm25_shares)
+        except (OSError, TypeError, ValueError) as e:
+            raise SystemExit(f"PM2.5 source shares: {e}") from e
+        if shares is None:
+            print(f"PM2.5 source shares: none for {country.name} (no row in the bundled table and no "
+                  "override); set pm25_source_shares or pm25_shares_area, or pass --pm25-shares")
+        else:
+            country.pm25_source_shares = shares
+            print(f"PM2.5 source shares: {shares.layer} layer, {shares.source}; "
+                  f"{shares.not_attributed(country.scenario.og_start_year):.1f}% not attributed")
         entry = registry.lookup(country)    # OG-model provenance for the manifest (and fail-fast)
         # FAIL-FAST, not warn-then-burn: an experiment that unconditionally sources the energy price
         # (its source calls _auto_price_ratio) needs a LEVELIZED 'auto' source in BOTH scenario dirs --
@@ -259,7 +277,8 @@ def main(argv=None):
         manifest = write_run_manifest(os.path.join(args.out, args.experiment), exp, country, ctx,
                                       clews_run=args.clews_run, og_model=og_model,
                                       baseline_dir=baseline_dir, gbd_csv=country.gbd_burden_csv,
-                                      versions=versions)
+                                      versions=versions,
+                                      pm25_shares=shares.record() if shares is not None else None)
         print("Wrote run manifest:", manifest)
         return
 

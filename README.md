@@ -92,6 +92,10 @@ uv run oglink run coupled \
 - If it asks for a UN API token, press return — none is needed.
 - The health channel's data now ships with the repository for the Philippines, Ethiopia, Indonesia
   and South Africa (see [DATA.md](DATA.md)); for other countries it skips and says so.
+- Where each country's air pollution comes from (power, transport, households, ...) defaults to the
+  bundled McDuffie et al. (2021) table. To use your own figures, add `--pm25-shares <number or CSV>`
+  for one run, or `pm25_source_shares` in your countries file (see
+  [DATA.md](DATA.md#using-your-own-source-shares)).
 
 ## 5) Check the results
 

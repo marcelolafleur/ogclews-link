@@ -86,6 +86,32 @@ found identical. Areas with no estimate in the source (for example Suva) show `-
 To re-check, download the spreadsheet from the link in the provenance file and run
 `tests/test_source_shares_data.py` with `OGLINK_MCDUFFIE_XLSX` set to its path.
 
+## Using your own source shares
+
+The bundled table is the default. A user can replace it with their own figures, for example from a
+national source-apportionment study, in one of two places. The later one wins:
+
+1. **For a country**, set `pm25_source_shares` in its entry of the countries file. A relative file path
+   is read from the countries file's folder. `pm25_shares_area` instead picks a different row of the
+   bundled table, such as a city (`"Manila"`) for a sub-national CLEWS case.
+2. **For one run**, pass `--pm25-shares <number or CSV>` to `oglink run`.
+
+The figures can take three forms:
+
+| Form | Example | Meaning |
+| --- | --- | --- |
+| One number | `31.6` | % of PM2.5 from all the sources CLEWS models, taken together; CLEWS's own emissions mix splits it |
+| Sector numbers (countries file) | `{"energy": 12.0, "road_transport": 6.5}` | % by sector; sectors not named are treated as unchanged |
+| CSV file | `sector,share_pct` rows, optionally with a `year` column | as above; with years, shares change linearly between the years given |
+
+Your figures **replace** the default, never top it up. Shares from two different studies describe two
+different splits of the air, and mixing them can double-count a source. Before any model solves, the run
+checks the figures: every share is a number between -100 and 100 (small negative shares are legitimate
+and appear in McDuffie's table), they add up to at most 100, no sector appears twice, and with years every
+year lists the same sectors. A mistake stops the run with a plain message. The run prints which layer it
+used and how much of the air no listed sector accounts for. The run record (`oglink_manifest.json`,
+`pm25_source_shares`) stores the layer, the source, the file's fingerprint and the shares themselves.
+
 ## Checks
 
 From the repository root, with MUIOGO's Python and declared dependencies:
@@ -101,3 +127,4 @@ country mortality and labour inputs. These checks do not launch an optimizer.
 
 `test_source_shares_data.py` pins the McDuffie table to its recorded fingerprint, checks that each
 area's source shares add up to 100, and checks that `pm25_health.json` quotes the table correctly.
+`test_pm25_shares.py` checks the default, the override layers and the checks on user figures.

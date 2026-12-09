@@ -31,7 +31,8 @@ def _json_default(o):
 
 
 def write_run_manifest(out_dir, experiment, country, ctx, clews_run=None, og_model=None,
-                       baseline_dir=None, gbd_csv=None, filename="oglink_manifest.json", versions=None) -> str:
+                       baseline_dir=None, gbd_csv=None, filename="oglink_manifest.json", versions=None,
+                       pm25_shares=None) -> str:
     """Write ``<out_dir>/<filename>`` describing this run; return its path.
 
     ``experiment`` is the experiment FUNCTION (or its name); its description is the docstring's
@@ -50,6 +51,9 @@ def write_run_manifest(out_dir, experiment, country, ctx, clews_run=None, og_mod
     live: the linker's commit, what the OG model's interpreter imported, its checkout's commit, and the
     OG-Core version the baseline was solved with, plus plain warnings for mismatches. Optional and
     additive like the two above.
+
+    ``pm25_shares`` (``SourceShares.record()``) records the PM2.5 source shares the run used and which
+    layer they came from (bundled default, countries entry, or the run's --pm25-shares). Optional.
     """
     import dataclasses
     import inspect
@@ -70,6 +74,7 @@ def write_run_manifest(out_dir, experiment, country, ctx, clews_run=None, og_mod
         # (separate dir) and the GBD burden CSV. Recorded so `--coupled-run <dir>` resolves them.
         "baseline_dir": baseline_dir,
         "gbd_csv": gbd_csv,
+        "pm25_source_shares": pm25_shares,
         # the per-run energy-port concordance the OG runner discovered (None / ports None -> the country
         # could not be coupled on energy, so the energy channels skipped)
         "concordance": dataclasses.asdict(con) if dataclasses.is_dataclass(con) else None,
