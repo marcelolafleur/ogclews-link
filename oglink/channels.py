@@ -487,8 +487,8 @@ def health(ctx, *, enable_mortality=True, enable_morbidity=True, mortality_targe
         morbidity_productivity_elasticity (float): peak per-person productivity haircut; GBD overrides it.
         mortality_profile_path (str or None): a file with the mortality age profile (else GBD/placeholder).
         morbidity_profile (array_like or None): the morbidity age shape (else GBD/uniform).
-        phase_in_periods (int or None): MODEL periods to ramp the effect over; None -> the linker setting
-            ``health_phase_in_periods`` (default 5; see oglink/data/oglink_default_parameters.json).
+        phase_in_periods (int or None): years over which each year's change in the air builds up into its
+            full health effect; None -> the linker setting ``health_phase_in_periods`` (default 5).
         n_working_age_ability_types (int): leading J columns of the (T,S,J) e-array treated as working-age.
     Returns:
         dict: provenance -- air_change, crf_elasticity, burden_change, air_by_sector, mortality_excess_deaths,
@@ -515,13 +515,23 @@ def health(ctx, *, enable_mortality=True, enable_morbidity=True, mortality_targe
     if elasticity is None:
         raise ValueError(f"health: no PM2.5 deaths elasticity for {c.name}; set pm25_crf_elasticity "
                          "(or add the country to oglink/data/pm25_health.json)")
-    # the fractional change in PM2.5-attributable burden: elasticity x fractional change in the air
-    burden_change = elasticity * air["air_change"]
+    # the fractional change in PM2.5-attributable burden: elasticity x fractional change in the air,
+    # year by year, then built up gradually (phase_in_periods) into the effect in each OG model year
+    burden_change = elasticity * air["air_change"]                 # first-decade average (headline)
+    burden_by_year = {y: elasticity * v for y, v in air["by_year"].items()}
+    start = c.scenario.og_start_year
+    T = int(np.asarray(p.e).shape[0]) if getattr(p, "e", None) is not None else 400
+    path = air_quality.lagged_path(burden_by_year, start, T, phase_in_periods)
+    # years over which the path still moves: CLEWS's horizon plus the build-up; held constant after
+    settle = max(y for y in burden_by_year) - start + 1 + max(phase_in_periods - 1, 0)
+    og_T = getattr(p, "T", None)
+    ny = max(1, min(settle, 60, 2099 - start + 1, (int(og_T) // 2 - 2) if og_T else 60))
     gbd = getattr(c, "gbd_burden_csv", None)
     gloc = getattr(c, "name", None)
     gyr = int(getattr(c, "gbd_year", 2023))
     prov = {"method": "source by source (McDuffie shares x CLEWS emissions change by sector)",
             "air_change": air["air_change"], "crf_elasticity": elasticity, "burden_change": burden_change,
+            "burden_by_year": burden_by_year, "phase_in_periods": phase_in_periods,
             "air_by_sector": air["by_sector"], "air_years": air["years"],
             "too_thin_in_clews": air["too_thin_in_clews"], "left_out": air["left_out"],
             "new_sources_ignored": air["new_sources_ignored"],
@@ -547,19 +557,32 @@ def health(ctx, *, enable_mortality=True, enable_morbidity=True, mortality_targe
         else:
             profile = health_profile.placeholder_profile()
             psrc = "PLACEHOLDER (no GBD profile; see DATA.md)"
-        if mortality_target_deaths is not None:
+        shape = reference = None
+        window = phase_in_periods
+        if mortality_target_deaths is not None:      # an explicit target: the plain ramp, as before
             excess_deaths = float(mortality_target_deaths)
             target_src = "explicit mortality_target_deaths"
         elif total_attributable_deaths is not None:
-            excess_deaths = float(total_attributable_deaths) * burden_change   # total x elasticity x air change
-            target_src = ("GBD total x elasticity x air change" if gbd
-                          else "explicit total x elasticity x air change")
+            # year by year: deaths(t) = total x path(t). The shock follows the path over the ny years it
+            # moves (held after), scaled to hit the deaths in the year the effect is largest.
+            window = ny
+            reference = int(np.argmax(np.abs(path[:ny])))
+            peak = path[reference]
+            excess_deaths = float(total_attributable_deaths) * peak
+            shape = [v / peak for v in path[:ny]] if peak else [0.0] * ny
+            prov["mortality_reference_year"] = start + reference
+            prov["mortality_deaths_by_year"] = {start + t: float(total_attributable_deaths) * path[t]
+                                                for t in range(ny)}
+            target_src = ("GBD total x elasticity x air change, year by year" if gbd
+                          else "explicit total x elasticity x air change, year by year")
         else:
             raise ValueError("health mortality: no mortality_target_deaths, no total_attributable_deaths, "
                              "and no GBD export to source the ambient-PM2.5 deaths total -- supply a GBD "
                              "file (country.gbd_burden_csv) or an explicit total. No fabricated default is used.")
         ctx.extras["health_shock"] = {"excess_deaths": float(excess_deaths), "profile": profile,
-                                      "phase_years": phase_in_periods, "rc_ss": c.rc_ss}
+                                      "phase_years": window, "rc_ss": c.rc_ss}
+        if shape is not None:
+            ctx.extras["health_shock"].update(shape=shape, reference_year=reference)
         prov["mortality_excess_deaths"] = float(excess_deaths)
         prov["target_source"] = target_src
         prov["profile_source"] = psrc
@@ -577,12 +600,11 @@ def health(ctx, *, enable_mortality=True, enable_morbidity=True, mortality_targe
         g = (health_profile.morbidity_shape_to_S(morbidity_profile, S, getattr(p, "E", 0))
              if morbidity_profile is not None else np.ones(S))
         gcol = g[:, None]
-        ramp = np.linspace(0.0, benefit, phase_in_periods)
-        for t, b in enumerate(ramp):
-            e[t, :, :n_working_age_ability_types] *= (1.0 + b * gcol)
-        e[phase_in_periods:, :, :n_working_age_ability_types] *= (1.0 + benefit * gcol)
+        for t in range(e.shape[0]):                       # year by year, the same built-up path
+            e[t, :, :n_working_age_ability_types] *= (1.0 - morbidity_response * path[t] * gcol)
         p.e = e
-        prov["morbidity_benefit"] = benefit
+        prov["morbidity_benefit"] = benefit                # first-decade average, before the build-up
+        prov["morbidity_benefit_by_year"] = {start + t: -morbidity_response * path[t] for t in range(ny)}
         prov["morbidity_response"] = float(morbidity_response)
         prov["morbidity_profile_source"] = msrc
     return ctx.log("health", **prov)

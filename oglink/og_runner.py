@@ -540,8 +540,12 @@ def _apply_health(p, health):
     # macro "health effect" is dominated by the artifact (a -46-deaths shock read as +0.21% GDP).
     # The documented cure: shocked minus zero-shock under the SAME window/seed/inference, added onto
     # the baseline's own arrays -- only the mortality signal crosses over.
-    zero_dict, _ = health_pop.disease_pop(p, aux, 0.0, profile, phase_years=ny, un_country_code=un)
-    pop_dict, scale = health_pop.disease_pop(p, aux, target, profile, phase_years=ny, un_country_code=un)
+    shape = health.get("shape")             # the channel's year-by-year path (None -> the linear ramp)
+    reference = health.get("reference_year")
+    zero_dict, _ = health_pop.disease_pop(p, aux, 0.0, profile, phase_years=ny, un_country_code=un,
+                                          shape=shape, reference=reference)
+    pop_dict, scale = health_pop.disease_pop(p, aux, target, profile, phase_years=ny, un_country_code=un,
+                                             shape=shape, reference=reference)
     print(f"[og_runner] disease_pop: excess_deaths target {target:+,.0f} -> shock_scale {scale:+.5g}",
           file=sys.stderr)
     marginal = {}

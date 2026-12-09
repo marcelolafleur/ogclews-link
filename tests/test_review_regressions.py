@@ -37,7 +37,7 @@ def test_health_uses_og_calendar_window(tmp_path):
 
 
 def test_health_rejects_missing_og_window(tmp_path):
-    with pytest.raises(ValueError, match='OG window 2025-2034'):
+    with pytest.raises(ValueError, match='OG start year 2025'):
         channels.health(_health_context(tmp_path, range(2015, 2025), None), enable_mortality=False)
 
 

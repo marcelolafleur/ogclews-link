@@ -38,6 +38,31 @@ Most of the new figure is coal power: 5.8% of the air × −44.5% emissions = �
 adds −0.5 points. Household coal cooking, 43% of CLEWS's PM2.5 in this case (an artifact of the case's
 cooking calibration), barely matters, because McDuffie gives household coal only 1.0% of the air.
 
+## Year by year
+
+The air change is computed for every year from the OG start year to the end of the CLEWS horizon. Each
+year's burden change (elasticity × that year's air change) builds up into its full health effect over
+`health_phase_in_periods` years (5 by default; for a one-time step this is exactly the old ramp), and the
+last value is held after CLEWS's horizon. Both effects follow this path:
+
+- **Illness:** effective labour in each model year is scaled by that year's built-up burden change.
+- **Deaths:** the mortality shock follows the same path over the years it still moves (up to 60), and its
+  size is matched to the deaths in the year the effect is largest. OG-Core then holds the last year's
+  rates. (Checked: OG-Core 0.25.0 builds the population with a 33-year shock window.)
+
+This matters. In the GOLD case the reform keeps cleaning the air after the first decade:
+
+| Year | Outdoor PM2.5 | Deaths a year, after build-up |
+|---|---|---|
+| 2025 | −2.6% | 0 |
+| 2030 | −3.5% | −1,260 |
+| 2040 | −4.9% | −1,530 |
+| 2050 | −7.6% | −2,310 |
+| 2053 | −8.1% | −2,800 |
+
+The old ten-year average (−3.2%, about −1,180 deaths) held from 2030 on would understate the long-run
+effect by more than half.
+
 ## Shares that move over time
 
 McDuffie's shares describe 2017. By default (`pm25_shares_follow_clews`), each modelled sector's
@@ -137,6 +162,8 @@ matters.
   fuel switching; wrong for, say, scrubbers that cut sulphur without cutting coal. Fixing it needs CLEWS to
   track those gases and a source–receptor model such as TM5-FASST.
 - **Where a plant is** does not matter in this method; the share is the sector's national average.
+- **Deaths are scaled from GBD's 2023 total** in every year; the baseline burden will itself change with
+  an ageing population and with the baseline's own air.
 - **The same burden change scales illness and deaths**; the morbidity curve is close to, not the same as,
   mortality's.
 - **Income groups** get the same mortality change (open item from the boundary check).

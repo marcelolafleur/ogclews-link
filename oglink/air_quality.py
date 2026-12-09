@@ -90,8 +90,9 @@ def _members(target: str, sectors: set) -> tuple:
 def air_quality_change(base_dir, reform_dir, shares: pm25_shares.SourceShares, rules, *,
                        species: str = "PM2_5", years, min_clews_share_pct: float = 1.0,
                        follow_clews: bool = True, shares_year: int | None = None) -> dict:
-    """The fractional change in population-weighted PM2.5 between the CLEWS base and reform, averaged
-    over ``years``, with the sector-by-sector detail behind it.
+    """The fractional change in population-weighted PM2.5 between the CLEWS base and reform: year by year
+    over ``years`` (``by_year``), with its first-decade average (``air_change``) and the sector-by-sector
+    detail behind that average.
 
     With ``follow_clews`` (and shares that do not already vary by year), the shares move over time with
     CLEWS's BASELINE emissions: each modelled sector's contribution to the air grows or shrinks with its
@@ -106,10 +107,12 @@ def air_quality_change(base_dir, reform_dir, shares: pm25_shares.SourceShares, r
     wanted = list(years)
     years = [y for y in wanted if y in base.columns and y in reform.columns]
     if not years:
-        raise ValueError(f"no CLEWS {species} emissions in both scenarios for the OG window "
-                         f"{wanted[0]}-{wanted[-1]}" if wanted else "no years requested")
-    b, r = base[years], reform[years]
-    emitting = [t for t in techs if (b.loc[t].abs().sum() + r.loc[t].abs().sum()) > 0]
+        raise ValueError(f"no CLEWS {species} emissions in both scenarios in {wanted[0]}-{wanted[-1]} "
+                         f"(from the OG start year {wanted[0]})" if wanted else "no years requested")
+    decade = years[:10]                       # the headline average and the "too thin" judgment
+    b = base[decade]
+    emitting = [t for t in techs
+                if (base.loc[t, years].abs().sum() + reform.loc[t, years].abs().sum()) > 0]
     total_base = float(b.loc[emitting].sum().sum()) or 1.0
 
     sectors = set(shares.sectors)
@@ -180,26 +183,27 @@ def air_quality_change(base_dir, reform_dir, shares: pm25_shares.SourceShares, r
     large_moves = {}
     if evolve:
         for s in sorted(set(sec_b) - set(held)):
-            g = [float(sec_b[s][y] / sec_b[s][anchor]) for y in years]
+            g = [float(sec_b[s][y] / sec_b[s][anchor]) for y in decade]
             if max(g) > 3.0 or min(g) < 1.0 / 3.0:
                 large_moves[s] = {"growth_first_year": g[0], "growth_last_year": g[-1]}
 
-    n = len(years)
+    n = len(decade)
     by_sector = {}
     for s in sorted(sectors):
         by_sector[s] = {
-            "share_pct": sum(share_y[y][s] for y in years) / n,
-            "share_pct_first_year": share_y[years[0]][s],
-            "share_pct_last_year": share_y[years[-1]][s],
-            "emissions_change": sum(change_y[y][s] for y in years) / n,
-            "contribution": sum(contrib_y[y][s] for y in years) / n,
+            "share_pct": sum(share_y[y][s] for y in decade) / n,
+            "share_pct_first_year": share_y[decade[0]][s],
+            "share_pct_last_year": share_y[decade[-1]][s],
+            "emissions_change": sum(change_y[y][s] for y in decade) / n,
+            "contribution": sum(contrib_y[y][s] for y in decade) / n,
             "modelled_by_clews": s in sec_b,
         }
     return {
-        "air_change": sum(by_year.values()) / n,
-        "by_year": by_year,
+        "air_change": sum(by_year[y] for y in decade) / n,     # first-decade average (the headline)
+        "by_year": by_year,                                     # the full path, every year given
         "by_sector": by_sector,
-        "years": [years[0], years[-1]],
+        "years": [decade[0], decade[-1]],
+        "path_years": [years[0], years[-1]],
         "shares_follow_clews": evolve,
         "shares_anchor_year": anchor,
         "shares_year": shares_year,
@@ -233,8 +237,8 @@ def crf_elasticity(country) -> float | None:
 
 
 def for_country(country, years=None) -> dict:
-    """``air_quality_change`` for a country's CLEWS base and reform, with the run's settings, over the OG
-    model's first decade unless ``years`` is given."""
+    """``air_quality_change`` for a country's CLEWS base and reform, with the run's settings, from the OG
+    start year to the last year CLEWS covers, unless ``years`` is given."""
     from .parameters import get
     shares = get(country, "pm25_source_shares")
     species = getattr(country, "health_emission", None) or "PM2_5"
@@ -246,7 +250,7 @@ def for_country(country, years=None) -> dict:
     start = country.scenario.og_start_year
     return air_quality_change(
         country.scenario.base_dir, country.scenario.reform_dir, shares, get(country, "pm25_tech_sectors"),
-        species=species, years=list(years) if years is not None else list(range(start, start + 10)),
+        species=species, years=list(years) if years is not None else list(range(start, start + 101)),
         min_clews_share_pct=float(get(country, "pm25_min_clews_share_pct")),
         follow_clews=bool(get(country, "pm25_shares_follow_clews")),
         shares_year=_shares_year(country, shares))
@@ -260,3 +264,27 @@ def _shares_year(country, shares):
     if value is not None:
         return int(value)
     return next((s.get("data_year") for s in shares.steps if s.get("layer") == "default"), None)
+
+
+def lagged_path(burden_by_year: dict, start_year: int, n_periods: int, phase_in: int) -> list:
+    """The health effect in each OG model year (0 = ``start_year``), from the yearly burden change.
+
+    A change in exposure takes effect gradually: each year's change builds up linearly over ``phase_in``
+    years (none in its first year, all of it from its ``phase_in``-th year on), the build-up the channel
+    has always used. For a one-time step this is exactly the old ramp. After the last CLEWS year the
+    last value is held."""
+    years = sorted(y for y in burden_by_year if y >= start_year)
+    if not years:
+        return [0.0] * n_periods
+    x = []
+    for t in range(n_periods):
+        y = start_year + t
+        x.append(float(burden_by_year[y]) if y in burden_by_year else
+                 float(burden_by_year[years[-1]]) if y > years[-1] else 0.0)
+    n = max(int(phase_in), 1)
+    g = [k / (n - 1) if n > 1 else 1.0 for k in range(n)]          # the build-up after a step
+    w = [g[0]] + [g[k] - g[k - 1] for k in range(1, n)]            # its yearly increments
+    out = []
+    for t in range(n_periods):
+        out.append(sum(w[k] * x[t - k] for k in range(n) if t - k >= 0))
+    return out

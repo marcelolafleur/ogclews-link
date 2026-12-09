@@ -248,6 +248,10 @@ def main(argv=None):
                 if v["modelled_by_clews"] and abs(v["contribution"]) >= 5e-5:
                     print(f"  {s:20} {v['share_pct']:5.1f}% of the air x {100 * v['emissions_change']:+6.1f}% "
                           f"emissions = {100 * v['contribution']:+.2f} points")
+            by = air["by_year"]
+            marks = [y for y in sorted(by) if y % 10 == 0 and y > y0] + [max(by)]
+            print("  year by year (used by the health effect): "
+                  + ", ".join(f"{y} {100 * by[y]:+.2f}%" for y in dict.fromkeys(marks)))
             if air["shares_follow_clews"]:
                 print(f"  shares moved with CLEWS's baseline emissions from {air['shares_anchor_year']}")
                 for s, g in air["large_moves"].items():

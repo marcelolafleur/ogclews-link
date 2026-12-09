@@ -158,8 +158,12 @@ def test_health_phase_in_comes_from_the_linker_setting(phase_in, tmp_path):
     c.scenario = replace(c.scenario, base_dir=paths[0], reform_dir=paths[1])
     p = SimpleNamespace(E=20, e=np.ones((30, 80, 7)))
     ctx = ExperimentContext(country=c, og_reform=p)
-    channels.health(ctx)
-    assert ctx.extras['health_shock']['phase_years'] == phase_in
+    result = channels.health(ctx)
+    assert result['phase_in_periods'] == phase_in
+    # the mortality shock follows the path until it settles: CLEWS years 2025-2034, plus the build-up
+    shock = ctx.extras['health_shock']
+    assert shock['phase_years'] == (2034 - 2025 + 1) + phase_in - 1
+    assert shock['shape'][0] == 0.0 and shock['shape'][phase_in - 1] == pytest.approx(1.0)
     full = p.e[phase_in - 1:]                   # zero in the first year, full size in the last
     assert np.allclose(full, full[0]) and not np.allclose(p.e[phase_in - 2], full[0])
     np.testing.assert_array_equal(p.e[0], np.ones((80, 7)))

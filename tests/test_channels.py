@@ -335,7 +335,8 @@ def test_health_skips_when_no_gbd_data(monkeypatch):
     import dataclasses
 
     monkeypatch.setattr(channels.air_quality, "for_country", lambda *a, **k: {
-        "air_change": -0.01, "by_sector": {}, "years": [2025, 2034], "too_thin_in_clews": {},
+        "air_change": -0.01, "by_year": {2025: -0.01}, "by_sector": {}, "years": [2025, 2034],
+        "too_thin_in_clews": {},
         "left_out": [], "new_sources_ignored": []})
     c = dataclasses.replace(PHL, gbd_burden_csv=None)
     ctx = ExperimentContext(country=c, concordance=CONCORDANCE, og_reform=_params(), base_tpi=_tpi(1.0))

@@ -188,3 +188,48 @@ def test_a_user_path_through_time_is_used_as_given(tmp_path):
                                 years=YEARS, shares_year=2020)
     assert res["shares_follow_clews"] is False
     assert res["air_change"] == pytest.approx(-0.05)
+
+
+# --- the year-by-year health path ---------------------------------------------------------------
+
+
+def test_a_step_builds_up_exactly_as_the_old_ramp():
+    path = aq.lagged_path({y: -0.1 for y in range(2025, 2035)}, 2025, 12, 5)
+    assert path[:5] == pytest.approx([0.0, -0.025, -0.05, -0.075, -0.1])
+    assert path[5:] == pytest.approx([-0.1] * 7)                 # held after CLEWS's last year
+
+
+def test_a_changing_path_is_followed_with_the_build_up():
+    burden = {2025: 0.0, 2026: -0.1, 2027: -0.2, 2028: -0.2}
+    assert aq.lagged_path(burden, 2025, 6, 1) == pytest.approx([0.0, -0.1, -0.2, -0.2, -0.2, -0.2])
+    lagged = aq.lagged_path(burden, 2025, 8, 3)                   # each year's level builds up over 3 years
+    assert lagged == pytest.approx([0.0, 0.0, -0.05, -0.15, -0.2, -0.2, -0.2, -0.2])
+
+
+def test_years_before_the_start_are_ignored():
+    assert aq.lagged_path({2020: -1.0, 2025: -0.1}, 2025, 3, 1) == pytest.approx([-0.1, -0.1, -0.1])
+
+
+def test_mortality_shock_follows_a_shape_and_hits_the_reference_year():
+    import numpy as np
+
+    from oglink import _demog, health_pop, health_profile
+    nage, ny = 100, 8
+    nrows = ny + 1
+    s = np.arange(nage)
+    mort = np.tile(0.001 + 0.004 * (s / 99.0) ** 3, (nrows, 1))
+    fert = np.zeros((nrows, nage)); fert[:, 15:45] = 0.05
+    imm = np.zeros((nrows, nage))
+    infmort = np.full(nrows, 0.02)
+    pop = (1e6 * np.exp(-s / 50.0))[None, :]
+    h = health_profile.placeholder_profile(nage)
+    shape = [0.0, 0.5, 1.0, 1.0, 0.6, 0.3, 0.3, 0.3]             # rises, peaks in model year 2, eases
+    scale, alt = health_pop.calibrate_shock_scale(-3000.0, pop, fert, mort, infmort, imm, h, ny,
+                                                  _demog.total_deaths, shape=shape, reference=2)
+    base = _demog.total_deaths(pop, fert, mort, infmort, imm, num_years=nrows)
+    shocked = _demog.total_deaths(pop, fert, alt, infmort, imm, num_years=nrows)
+    assert shocked[3].sum() - base[3].sum() == pytest.approx(-3000.0, abs=1.0)   # model year 2 = row 3
+    assert np.array_equal(alt[1], mort[1])                       # shape 0 in model year 0: unshocked
+    assert scale < 0
+    with pytest.raises(ValueError, match="one per model year"):
+        health_pop.calibrate_shock_scale(-1.0, pop, fert, mort, infmort, imm, h, ny, shape=[1.0])
