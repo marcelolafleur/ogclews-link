@@ -5,8 +5,9 @@ ran stale code via import shadowing (2026-07-07) — these are load-bearing, not
 
 ## Before ANY model run (solve, battery, `run <experiment>`)
 
-1. **Verify the branch of every repo involved** — this link worktree, the registered OG model
-   worktree (`og_model_registry.json` → `source_dir`/`env_python`), and MUIOGO. Print branch + HEAD.
+1. **Verify the branch of every repo involved** — this link worktree, the OG model the run uses (it
+   prints `OG model: ... from ...`: MUIOGO's installed models, unless `$OGLINK_MODEL_REGISTRY` names a
+   development override), and MUIOGO. Print branch + HEAD.
    Do not launch from memory of what they were.
 2. **Verify what the interpreter actually imports.** The link venv is typically an *editable install*
    that can point at a DIFFERENT worktree/branch than your cwd, and a script invocation puts the

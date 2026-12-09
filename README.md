@@ -75,6 +75,8 @@ cd ogclews-link
 ```bash
 uv run oglink models list
 ```
+If MUIOGO is installed, the link uses the OG models MUIOGO installed; this registration only fills in
+models MUIOGO lacks. Every run prints which one it used.
 
 ## 4) Run
 

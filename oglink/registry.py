@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import os
 import platform
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 ENV_VAR = "OGLINK_MODEL_REGISTRY"
 
@@ -79,6 +79,8 @@ class ModelEntry:
                                      # durable + user-inspectable without re-running. The authoritative
                                      # CHOICE is `calibration` (edit that to override); `discovered` is the
                                      # record. Re-read with `models calibrations --refresh` (it's cheap).
+    source: str | None = None        # where this record came from (MUIOGO's installed models, or a
+                                     # development registry file), printed by every run
 
     @property
     def params_resource_name(self) -> str:
@@ -110,7 +112,8 @@ def load_registry(path: str | None = None) -> dict[str, ModelEntry]:
     for key, e in data.get("models", {}).items():
         out[key] = ModelEntry(key=key, package=e["package"], env_python=e["env_python"],
                               version=e.get("version"), calibration=e.get("calibration"),
-                              source_dir=e.get("source_dir"), discovered=e.get("discovered"))
+                              source_dir=e.get("source_dir"), discovered=e.get("discovered"),
+                              source=f"registry file {os.path.abspath(rp)}")
     return out
 
 
@@ -202,41 +205,66 @@ def load_muiogo_registry() -> dict[str, ModelEntry]:
                 disc = None
         out[key] = ModelEntry(key=key, package=package, env_python=env_python,
                               version=rec.get("commit_sha"), calibration=calibration,
-                              source_dir=source_dir, discovered=disc)
+                              source_dir=source_dir, discovered=disc,
+                              source=f"MUIOGO's installed models ({f})")
     return out
+
+
+def merged_registry(path: str | None = None) -> dict[str, ModelEntry]:
+    """The models a run can use, keyed by repo key.
+
+    * An explicit registry -- the ``path`` argument or ``$OGLINK_MODEL_REGISTRY`` -- is a development
+      override: only its entries are used.
+    * Otherwise MUIOGO's installed models come first, read live, so nothing the link stores can go stale
+      behind them. A registry file in the working directory (``oglink models register``) only fills in
+      models MUIOGO has not installed.
+    """
+    explicit = path or os.environ.get(ENV_VAR)
+    if explicit:
+        return {k: replace(e, source=f"development override: {e.source}")
+                for k, e in load_registry(explicit).items()}
+    own = {k: replace(e, source=f"development {e.source} (MUIOGO has not installed this model)")
+           for k, e in load_registry().items()}
+    return {**own, **load_muiogo_registry()}
 
 
 def lookup(model, path: str | None = None, *, require_env: bool = True) -> ModelEntry:
     """Resolve a repo key ('og-phl'), a package name ('ogphl'), or a CountryConfig (its ``og_repo``/
-    ``og_package``) to its ModelEntry. Raises ModelNotInstalledError -- with an actionable message --
-    if unregistered or (when ``require_env``) its interpreter is not on disk. ``require_env=False`` for
+    ``og_package``) to its ModelEntry, from ``merged_registry`` (MUIOGO's installed models unless an
+    explicit registry overrides them). Raises ModelNotInstalledError -- with an actionable message --
+    if not found or (when ``require_env``) its interpreter is not on disk. ``require_env=False`` for
     link-side-only uses (e.g. reading the calibration menu, which needs the source dir, not the env).
     NEVER installs a model."""
     ident = str(getattr(model, "og_repo", None) or getattr(model, "og_package", None) or model)
     rp = registry_path(path)
-    reg = load_registry(path)
-    # Unless an explicit registry is pinned (the arg or $OGLINK_MODEL_REGISTRY -- the override/escape
-    # hatch), a present MUIOGO install's register fills what the link's own lacks. On a key collision
-    # the link's OWN registration wins: an explicit `models register` is a deliberate pin (e.g. a dev
-    # worktree) that a later MUIOGO install of the same model must not silently shadow. A
-    # missing/corrupt MUIOGO registry yields {} -> no-op.
-    saw_muiogo = False
-    if not path and not os.environ.get(ENV_VAR):
-        muiogo = load_muiogo_registry()
-        if muiogo:
-            reg = {**muiogo, **reg}
-            saw_muiogo = True
+    reg = merged_registry(path)
+    saw_muiogo = not (path or os.environ.get(ENV_VAR)) and bool(_muiogo_og_state_file())
     entry = reg.get(ident) or next((e for e in reg.values() if e.package == ident), None)
     if entry is None:
         raise ModelNotInstalledError(
-            f"No OG model registered for '{ident}'. Registry: {rp}"
-            f"{' (+ MUIOGO install)' if saw_muiogo else ''}. Register your checkout under this EXACT key: "
-            f"`python -m oglink models register --path <dir> --key {ident}` -- the key must equal the "
-            f"country's og_repo ('{ident}'); without --key it defaults to the directory's name, which is "
-            f"wrong for worktrees/renamed folders. (Or install via the MUIOGO OG installer/tab, or set "
-            f"${ENV_VAR} to a registry that has it.)")
+            f"No OG model installed for '{ident}'. Looked in: "
+            f"{'MUIOGO installed models, then ' if saw_muiogo else ''}{rp}. Install it from MUIOGO's OG "
+            f"page (the normal way). For development, register a checkout under this EXACT key: "
+            f"`python -m oglink models register --path <dir> --key {ident}` (the key must equal the "
+            f"country's og_repo '{ident}'), and set ${ENV_VAR} to that file to use it in place of MUIOGO's.")
     if require_env and not os.path.exists(entry.env_python):
         raise ModelNotInstalledError(
             f"OG model env for '{entry.key}' ({entry.package}) not found at {entry.env_python}. "
             f"Re-install/register that model (its interpreter moved or was never built).")
     return entry
+
+
+def baseline_run_meta(run_dir: str) -> dict | None:
+    """What a MUIOGO OG run folder says about itself (its ``run_meta.json``): the country package it was
+    solved with, that package's commit, and whether it is a baseline or a reform. None when the folder has
+    no MUIOGO record (e.g. a country example's own OUTPUT_BASELINE)."""
+    try:
+        with open(os.path.join(run_dir, "run_meta.json"), encoding="utf-8-sig") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(meta, dict):
+        return None
+    country = meta.get("country") if isinstance(meta.get("country"), dict) else {}
+    return {"package": country.get("package_name"), "commit": country.get("commit_sha"),
+            "run_type": meta.get("run_type"), "status": meta.get("status")}

@@ -2,9 +2,9 @@
 
 The link READS MUIOGO's og-state register (``$MUIOGO_OG_DATA_DIR`` / ``~/.muiogo/og-state`` /
 ``og_calibrations_installed.json``; the pre-#502 in-tree path is a legacy fallback) and never writes it.
-MUIOGO's register fills what the link's own lacks; on a key collision the link's OWN registration wins
-(a deliberate pin, e.g. a dev worktree). An explicit ``$OGLINK_MODEL_REGISTRY`` / ``path=`` overrides
-both. Fully tolerant -- a missing or corrupt MUIOGO file must never break lookup. No OG env, no
+MUIOGO's installed models come first; a registry file in the working directory only fills in models
+MUIOGO has not installed. An explicit ``$OGLINK_MODEL_REGISTRY`` / ``path=`` is a development override
+of both. Fully tolerant -- a missing or corrupt MUIOGO file must never break lookup. No OG env, no
 numpy/ogcore. Run with the standalone link venv: ``uv run pytest tests/test_muiogo_registry.py``.
 """
 from __future__ import annotations
@@ -116,15 +116,25 @@ def test_og_state_wins_over_legacy_path(tmp_path, monkeypatch):
     assert registry.lookup("og-phl").env_python == new_py
 
 
-def test_link_own_register_wins_over_muiogo(tmp_path, monkeypatch):
-    # an explicit `models register` is a deliberate pin (e.g. a dev worktree); a MUIOGO install of
-    # the same model must NOT silently shadow it -- that is the stale-code contamination case
+def test_muiogo_install_wins_over_a_registry_file_in_the_working_dir(tmp_path, monkeypatch):
+    # MUIOGO's installed models are read live; a registry file lying in the working directory is a
+    # stored copy that can go stale, so it must not shadow them. It only fills gaps (next test).
     mu_py, link_py = _fake_py(tmp_path, "muiogo-python"), _fake_py(tmp_path, "link-python")
     _og_state(tmp_path, monkeypatch, python_path=mu_py)
     monkeypatch.chdir(tmp_path)
-    _link_registry(tmp_path, env_python=link_py)            # link-own points at a DIFFERENT interpreter
+    _link_registry(tmp_path, env_python=link_py)            # a local file points at a DIFFERENT interpreter
     e = registry.lookup("og-phl")
-    assert e.env_python == link_py                           # the link's own pin wins
+    assert e.env_python == mu_py and "MUIOGO" in e.source
+
+
+def test_a_named_registry_is_a_labelled_development_override(tmp_path, monkeypatch):
+    mu_py, link_py = _fake_py(tmp_path, "muiogo-python"), _fake_py(tmp_path, "link-python")
+    _og_state(tmp_path, monkeypatch, python_path=mu_py)
+    rp = _link_registry(tmp_path, env_python=link_py)
+    monkeypatch.setenv(registry.ENV_VAR, rp)
+    e = registry.lookup("og-phl")
+    assert e.env_python == link_py and e.source.startswith("development override")
+
 
 def test_muiogo_fills_gaps_in_link_own(tmp_path, monkeypatch):
     mu_py = _fake_py(tmp_path, "muiogo-python")
@@ -134,6 +144,7 @@ def test_muiogo_fills_gaps_in_link_own(tmp_path, monkeypatch):
     _link_registry(tmp_path)                                # own register has og-phl only
     assert registry.lookup("og-eth").env_python == mu_py    # muiogo provides the missing model
     assert registry.lookup("og-phl").package == "ogphl"     # own entries untouched
+    assert "MUIOGO has not installed" in registry.lookup("og-phl").source   # and labelled as such
 
 
 def test_models_list_shows_merged_view(tmp_path, monkeypatch):

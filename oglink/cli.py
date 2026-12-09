@@ -225,6 +225,21 @@ def main(argv=None):
             print(f"PM2.5 source shares: {shares.not_attributed(country.scenario.og_start_year):.1f}% "
                   "not attributed to any listed source")
         entry = registry.lookup(country)    # OG-model provenance for the manifest (and fail-fast)
+        print(f"OG model: {entry.package}, run with {entry.env_python}\n  from {entry.source}")
+        if args.og_baseline:                # the solved run says which model it is: check it matches
+            meta = registry.baseline_run_meta(args.og_baseline)
+            if meta:
+                if meta["run_type"] == "reform":
+                    raise SystemExit(f"--og-baseline {args.og_baseline} is a REFORM run; point it at the "
+                                     "baseline run it was solved against")
+                if meta["package"] and meta["package"] != entry.package:
+                    raise SystemExit(f"--og-baseline {args.og_baseline} was solved with {meta['package']}, "
+                                     f"but {country.name} uses {entry.package}")
+                from .provenance import git_state
+                live = git_state(registry.package_source_dir(entry))
+                if meta["commit"] and live and live["commit"] != meta["commit"]:
+                    print(f"  note: the baseline was solved with {entry.package} at {meta['commit'][:8]}; "
+                          f"the installed model is now at {live['commit'][:8]}")
         # FAIL-FAST, not warn-then-burn: an experiment that unconditionally sources the energy price
         # (its source calls _auto_price_ratio) needs a LEVELIZED 'auto' source in BOTH scenario dirs --
         # the cost-of-electricity workbook, OR the LCOE inputs (a busbar code + the production/use/cost
