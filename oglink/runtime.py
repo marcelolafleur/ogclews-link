@@ -35,16 +35,24 @@ class RunnerConfig:
                                      # up newer UN demographics or a re-baked calibration)
 
 
+def og_env():
+    """The environment every OG-side process gets: this folder's source on PYTHONPATH so the OG model's
+    interpreter can import ``oglink.og_runner``, unbuffered UTF-8 output. Shared by the solves and the
+    version probe (``oglink.provenance``) so the probe sees exactly what a solve imports."""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = _LINK_ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"      # make the CHILD emit UTF-8 (else Windows encodes stdout as cp1252)
+    return env
+
+
 def _run(entry, args, label, log_path=None):
     """Subprocess the OG runner, streaming its combined output LIVE to the parent's stderr and -- when
     ``log_path`` is given -- to a persisted per-run ``solve.log``. So a solve that FAILS or is KILLED
     always leaves a durable trail to trace back what happened (the old capture-then-dump lost everything
     on a SIGKILL). ``PYTHONUNBUFFERED`` keeps the last lines from being swallowed by buffering on a kill.
     Raises (naming the log) on a non-zero exit; ``oglink.solve_log`` distills the log into a verdict."""
-    env = dict(os.environ)
-    env["PYTHONPATH"] = _LINK_ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    env["PYTHONUNBUFFERED"] = "1"
-    env["PYTHONIOENCODING"] = "utf-8"      # make the CHILD emit UTF-8 (else Windows encodes stdout as cp1252)
+    env = og_env()
     if log_path:
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
     logf = open(log_path, "w", encoding="utf-8") if log_path else None

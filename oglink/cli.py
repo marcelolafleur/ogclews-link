@@ -232,9 +232,16 @@ def main(argv=None):
             written = clews_io.write_all(ctx, os.path.join(args.out, args.experiment, "clews_inputs"))
             print("Wrote CLEWS inputs:", written)
         baseline_dir = runtime._cache_dir(args.out, entry, country, cfg)  # OG baseline cache this run used
+        from .provenance import run_versions
+        versions = run_versions(entry, baseline_dir)   # read live: linker, OG env, checkout, baseline
+        og_model["version"] = (versions.get("og_model_checkout") or {}).get("commit")
+        og_model["register_version"] = entry.version
+        for w in versions["warnings"]:
+            print("version note:", w)
         manifest = write_run_manifest(os.path.join(args.out, args.experiment), exp, country, ctx,
                                       clews_run=args.clews_run, og_model=og_model,
-                                      baseline_dir=baseline_dir, gbd_csv=country.gbd_burden_csv)
+                                      baseline_dir=baseline_dir, gbd_csv=country.gbd_burden_csv,
+                                      versions=versions)
         print("Wrote run manifest:", manifest)
         return
 
