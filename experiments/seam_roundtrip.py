@@ -31,8 +31,8 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ogclews_link import clews_driver
-from ogclews_link.country import _muiogo_home
+from oglink import clews_driver
+from oglink.country import _muiogo_home
 
 CASERUN = "Base_v9"
 COMMODITY = "PHL_HOU_ELEF"   # the FINAL-demand code that carries load (PHL_HOU_ELE's SAD rows are 0)
@@ -84,7 +84,7 @@ def main():
 
     home = _muiogo_home()
     if not home:
-        sys.exit("MUIOGO home not found (set $OGCLEWS_MUIOGO_HOME or place ../MUIOGO).")
+        sys.exit("MUIOGO home not found (set $OGLINK_MUIOGO_HOME or place ../MUIOGO).")
     storage = str(Path(home) / "WebAPP" / "DataStorage")
     orig_csv = Path(storage) / args.case / "res" / CASERUN / "csv"
     if not orig_csv.is_dir():

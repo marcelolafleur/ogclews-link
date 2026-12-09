@@ -1,4 +1,4 @@
-"""Tests for ogclews_link.aggregation -- the generic sub-good shock targeter.
+"""Tests for oglink.aggregation -- the generic sub-good shock targeter.
 
 Two layers:
   * synthetic fixtures (deterministic, always run) -- prove the share/weight/warning logic
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ogclews_link import aggregation as ag
+from oglink import aggregation as ag
 
 
 # --- synthetic SAM: known column (gross output) and row (absorption) totals -----------------

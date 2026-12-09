@@ -16,7 +16,7 @@ import os
 
 import numpy as np
 
-from ogclews_link import (  # noqa: F401 (registers channels)
+from oglink import (  # noqa: F401 (registers channels)
     channels,
     health_pop,
     health_profile,
@@ -24,7 +24,7 @@ from ogclews_link import (  # noqa: F401 (registers channels)
     registry,
     report,
 )
-from ogclews_link.country import PHL
+from oglink.country import PHL
 
 # Repo-relative: outputs land in THIS checkout's ogclews_runs/, whichever worktree runs it
 # (a hardcoded main-repo path here once wrote a worktree's results into the wrong tree).

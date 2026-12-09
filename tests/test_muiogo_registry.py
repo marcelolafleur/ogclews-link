@@ -3,7 +3,7 @@
 The link READS MUIOGO's og-state register (``$MUIOGO_OG_DATA_DIR`` / ``~/.muiogo/og-state`` /
 ``og_calibrations_installed.json``; the pre-#502 in-tree path is a legacy fallback) and never writes it.
 MUIOGO's register fills what the link's own lacks; on a key collision the link's OWN registration wins
-(a deliberate pin, e.g. a dev worktree). An explicit ``$OGCLEWS_MODEL_REGISTRY`` / ``path=`` overrides
+(a deliberate pin, e.g. a dev worktree). An explicit ``$OGLINK_MODEL_REGISTRY`` / ``path=`` overrides
 both. Fully tolerant -- a missing or corrupt MUIOGO file must never break lookup. No OG env, no
 numpy/ogcore. Run with the standalone link venv: ``uv run pytest tests/test_muiogo_registry.py``.
 """
@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-from ogclews_link import registry
+from oglink import registry
 
 
 def _fake_py(tmp_path, name="fake-python"):
@@ -86,7 +86,7 @@ def test_resolves_model_from_muiogo_register(tmp_path, monkeypatch):
     py = _fake_py(tmp_path, "muiogo-python")
     local = _og_state(tmp_path, monkeypatch, make_source=True, python_path=py)
     # the link's OWN discovery picks the couplable calibration from MUIOGO's checkout (MUIOGO needn't know)
-    monkeypatch.setattr("ogclews_link.discovery.discover_calibrations",
+    monkeypatch.setattr("oglink.discovery.discover_calibrations",
                         lambda pkg_dir, package: {"recommended": "ogphl_multisector_default_parameters.json",
                                                   "couplable_count": 1})
     monkeypatch.chdir(tmp_path)                              # link-own -> packaged empty (no ./registry here)
@@ -138,7 +138,7 @@ def test_muiogo_fills_gaps_in_link_own(tmp_path, monkeypatch):
 
 def test_models_list_shows_merged_view(tmp_path, monkeypatch):
     # the health check (`models list`) must show what lookup would use, not just the own register
-    from ogclews_link import models
+    from oglink import models
     mu_py = _fake_py(tmp_path, "muiogo-python")
     _og_state(tmp_path, monkeypatch, python_path=mu_py, repo="OG-ETH", package="ogeth",
               country_id="ETH")
@@ -154,7 +154,7 @@ def test_explicit_registry_bypasses_muiogo(tmp_path, monkeypatch):
     _og_state(tmp_path, monkeypatch, python_path=mu_py)
     rp = _link_registry(tmp_path, env_python=link_py)
     assert registry.lookup("og-phl", path=rp).env_python == link_py   # explicit path -> MUIOGO ignored
-    monkeypatch.setenv(registry.ENV_VAR, rp)                 # $OGCLEWS_MODEL_REGISTRY is also an override
+    monkeypatch.setenv(registry.ENV_VAR, rp)                 # $OGLINK_MODEL_REGISTRY is also an override
     assert registry.lookup("og-phl").env_python == link_py
 
 

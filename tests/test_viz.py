@@ -11,7 +11,7 @@ import tempfile
 
 
 def test_imports():
-    from ogclews_link.viz import (  # noqa: F401
+    from oglink.viz import (  # noqa: F401
         build,
         build_figures,
         plots,
@@ -23,7 +23,7 @@ def test_imports():
 
 
 def test_style_idempotent():
-    from ogclews_link.viz import style
+    from oglink.viz import style
     style.apply()
     style.apply()  # idempotent
     import matplotlib.pyplot as plt
@@ -41,19 +41,19 @@ def _layered():
 
 
 def test_waterfall_renders():
-    from ogclews_link.viz import plots
+    from oglink.viz import plots
     saved = plots.across_steps_waterfall(_layered(), tempfile.mkdtemp())
     assert saved and all(os.path.isfile(p) for p in saved)
 
 
 def test_summary_table_renders():
-    from ogclews_link.viz import tables
+    from oglink.viz import tables
     saved = tables.summary_table(_layered(), tempfile.mkdtemp())
     assert saved and os.path.isfile(saved[0])
 
 
 def test_index_renders():
-    from ogclews_link.viz import report
+    from oglink.viz import report
     d = tempfile.mkdtemp()
     figs = os.path.join(d, "figures")
     os.makedirs(figs)
@@ -78,7 +78,7 @@ def _fake_cache(root, tag, concordance=None):
 
 def test_discover_baseline_cache_walks_up():
     """The cache lives at the run root; the experiment dir may be nested below it (any country/model)."""
-    from ogclews_link.viz import build
+    from oglink.viz import build
     root = tempfile.mkdtemp()
     cache = _fake_cache(root, "og-x-1.0-calib")
     coupled = os.path.join(root, "coupled"); os.makedirs(coupled)        # cache one level up
@@ -90,7 +90,7 @@ def test_discover_baseline_cache_walks_up():
 
 def test_discover_baseline_cache_matches_concordance():
     """With several caches, prefer the one whose baseline_meta concordance matches the run manifest."""
-    from ogclews_link.viz import build
+    from oglink.viz import build
     root = tempfile.mkdtemp()
     want = {"energy_industry_index": 2, "energy_good_index": 1, "unavailable": {}}
     _fake_cache(root, "og-x-1.0-other", concordance={"energy_good_index": 9})
@@ -101,8 +101,8 @@ def test_discover_baseline_cache_matches_concordance():
 
 def test_coupled_run_missing_inputs_raise():
     """The bridge fails loud (no silent empty deck) when the reform or baseline is absent."""
-    from ogclews_link.country import PHL
-    from ogclews_link.viz import build
+    from oglink.country import PHL
+    from oglink.viz import build
     try:
         build.build_deck_from_coupled_run(tempfile.mkdtemp(), PHL)  # empty: no reform/, no cache
         raise AssertionError("expected SystemExit for a run with no reform/")
@@ -114,9 +114,9 @@ def test_bridge_wires_model_report_layered_entry():
     """Regression: build_deck_from_coupled_run must call the MODEL report's layered_entry, not
     viz.report (the HTML/index module, which has no such function). The guard-only test above
     exits before that call, so this checks the namespace wiring directly."""
-    from ogclews_link.viz import build
+    from oglink.viz import build
     assert callable(getattr(build, "og_report", None) and build.og_report.layered_entry), \
-        "build.og_report must be ogclews_link.report exposing layered_entry"
+        "build.og_report must be oglink.report exposing layered_entry"
 
 
 if __name__ == "__main__":

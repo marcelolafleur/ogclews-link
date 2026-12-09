@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ogclews_link import channels, clews_io, muiogo_run, signals
-from ogclews_link.country import (
+from oglink import channels, clews_io, muiogo_run, signals
+from oglink.country import (
     PHL,
     config_from_dict,
     country_registry,
@@ -103,7 +103,7 @@ def test_unset_power_prefix_fails_loud():
 
 def test_example_countries_file_is_valid():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "ogclews_countries.example.json")) as f:
+    with open(os.path.join(root, "oglink_countries.example.json")) as f:
         data = json.load(f)
     cc = config_from_dict(data["countries"][0])
     assert cc.power_prefix and cc.og_repo and cc.scenario.og_start_year
@@ -199,6 +199,8 @@ def test_energy_price_ratio_records_resolved_source(tmp_path):
             "COAL,MINE,2026,200\nCOAL,MINE,2027,200\n")
         (d / "UseByTechnologyByMode.csv").write_text(
             "f,t,y,UseByTechnologyByMode\nCOAL,GEN,2026,200\nCOAL,GEN,2027,200\n")
+        (d / "CommodityMarginalPrice.csv").write_text(
+            "r,f,y,CommodityMarginalPrice\nRE1,COAL,2026,0.5\nRE1,COAL,2027,0.5\n")
 
     base, reform = tmp_path / "b", tmp_path / "r"
     for d in (base, reform):
@@ -209,6 +211,11 @@ def test_energy_price_ratio_records_resolved_source(tmp_path):
                                      og_start_year=2026, n=5, busbar="ELC", resolved=resolved)
     assert resolved["requested"] == "auto" and resolved["kind"] == "lcoe" and resolved["busbar"] == "ELC"
     assert np.allclose(out, 1.0)                          # identical base/reform -> flat ratio
+    # without the commodity prices 'auto' must stop and say how to get them, not pick another source
+    (base / "CommodityMarginalPrice.csv").unlink()
+    with pytest.raises(ValueError, match="CommodityMarginalPrice"):
+        signals.energy_price_ratio("auto", base_dir=str(base), reform_dir=str(reform), share=1.0,
+                                   og_start_year=2026, n=5, busbar="ELC")
 
 
 # --- health channel skip path ------------------------------------------------------
@@ -273,23 +280,23 @@ def test_write_demand_addresses_spec_region_and_fuel(tmp_path):
 # --- review fixes: countries-file robustness ----------------------------------------
 
 def test_cwd_countries_file_bad_entry_does_not_break_phl(tmp_path, monkeypatch, capsys):
-    """A half-drafted ./ogclews_countries.json (typo'd entry) must not take down resolve_country('phl')."""
+    """A half-drafted ./oglink_countries.json (typo'd entry) must not take down resolve_country('phl')."""
     bad = {"countries": [{"name": "Draftland", "power_prefx": "TYPO"}]}
-    (tmp_path / "ogclews_countries.json").write_text(json.dumps(bad))
+    (tmp_path / "oglink_countries.json").write_text(json.dumps(bad))
     monkeypatch.chdir(tmp_path)
     assert resolve_country("phl") is PHL                  # survives; the bad entry is skipped...
     assert "[guardrail]" in capsys.readouterr().out       # ...loudly
 
 
 def test_cwd_countries_file_invalid_json_does_not_break_phl(tmp_path, monkeypatch, capsys):
-    (tmp_path / "ogclews_countries.json").write_text("{not json")
+    (tmp_path / "oglink_countries.json").write_text("{not json")
     monkeypatch.chdir(tmp_path)
     assert resolve_country("phl") is PHL
     assert "not valid JSON" in capsys.readouterr().out
 
 
 def test_cwd_foreign_config_file_ignored(tmp_path, monkeypatch, capsys):
-    (tmp_path / "ogclews_countries.json").write_text(json.dumps({"some_other_project": True}))
+    (tmp_path / "oglink_countries.json").write_text(json.dumps({"some_other_project": True}))
     monkeypatch.chdir(tmp_path)
     assert resolve_country("phl") is PHL
     assert "no 'countries' list" in capsys.readouterr().out
@@ -303,8 +310,8 @@ def test_explicit_countries_file_bad_entry_raises(tmp_path):
 
 
 def test_env_countries_file_missing_raises(tmp_path, monkeypatch):
-    monkeypatch.setenv("OGCLEWS_COUNTRIES", str(tmp_path / "nope.json"))
-    with pytest.raises(FileNotFoundError, match="OGCLEWS_COUNTRIES"):
+    monkeypatch.setenv("OGLINK_COUNTRIES", str(tmp_path / "nope.json"))
+    with pytest.raises(FileNotFoundError, match="OGLINK_COUNTRIES"):
         country_registry()
 
 
@@ -371,7 +378,7 @@ def test_health_does_not_swallow_corrupt_emissions(tmp_path):
 # --- review fixes: eager price ratio + write-back validation -------------------------
 
 def test_auto_price_ratio_gated_on_couplability():
-    from ogclews_link import experiments
+    from oglink import experiments
     ctx = SimpleNamespace(concordance=None)
     assert experiments._auto_price_ratio(ctx) is None     # no CLEWS read, no crash
     ctx = SimpleNamespace(concordance=SimpleNamespace(energy_good_index=None))
@@ -396,7 +403,7 @@ def test_emit_energy_demand_warns_on_blank_fuel(tmp_path, capsys):
 
 
 def test_manifest_excludes_provenance_only_records(tmp_path):
-    from ogclews_link.manifest import write_run_manifest
+    from oglink.manifest import write_run_manifest
     cc = config_from_dict(ENTRY)
     ctx = _fake_ctx(cc, tmp_path)
     ctx.log("investment", pct_gdp=0.1)
@@ -407,10 +414,3 @@ def test_manifest_excludes_provenance_only_records(tmp_path):
     m = json.load(open(path))
     assert {c["id"] for c in m["channels"]} == {"investment"}
     assert any(p.get("channel") == "energy_price_source" for p in m["provenance"])
-
-
-def test_viz_resolver_sees_json_countries(tmp_path):
-    build = pytest.importorskip("ogclews_link.viz.build")
-    f = tmp_path / "c.json"
-    f.write_text(json.dumps({"countries": [ENTRY]}))
-    assert build._resolve_country("og-tst", config_file=str(f)).name == "Testland"

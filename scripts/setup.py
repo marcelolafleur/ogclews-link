@@ -27,7 +27,7 @@
 #                                               them automatically). keys: og-phl|og-eth|og-zaf|og-idn
 #        [--og-dest <dir>]                      where to install it (default: the link repo's parent)
 #
-# Respects $OGCLEWS_MODEL_REGISTRY (registry file location; default ./og_model_registry.json).
+# Respects $OGLINK_MODEL_REGISTRY (registry file location; default ./og_model_registry.json).
 # ──────────────────────────────────────────────────────────────────────────────
 import argparse
 import os
@@ -142,7 +142,7 @@ def have_registered_model(uv):
 
 def model_interpreter(og_path):
     """The OG checkout's venv interpreter, probing both layouts (same idiom as
-    ogclews_link.registry.venv_python — not importable here: setup runs OUTSIDE the venv)."""
+    oglink.registry.venv_python — not importable here: setup runs OUTSIDE the venv)."""
     for parts in (("Scripts", "python.exe"), ("bin", "python")):
         cand = os.path.join(og_path, ".venv", *parts)
         if os.path.isfile(cand):
@@ -240,10 +240,10 @@ def main():
     ok("ogclews-link is installed.")
     setenv = "set" if IS_WINDOWS else "export"
     print(f"""Next — point at your CLEWS scenarios (from a MUIOGO install) and run:
-  {setenv} OGCLEWS_MUIOGO_HOME=<path to MUIOGO>          # or place MUIOGO at ../MUIOGO
-  {setenv} OGCLEWS_CLEWS_CASE=Philippines_v9
-  {setenv} OGCLEWS_CLEWS_BASE_RUN=Base_v9
-  {setenv} OGCLEWS_CLEWS_REFORM_RUN=PEP_v9
+  {setenv} OGLINK_MUIOGO_HOME=<path to MUIOGO>          # or place MUIOGO at ../MUIOGO
+  {setenv} OGLINK_CLEWS_CASE=Philippines_v9
+  {setenv} OGLINK_CLEWS_BASE_RUN=Base_v9
+  {setenv} OGLINK_CLEWS_REFORM_RUN=PEP_v9
   uv run ogclews-link run coupled --out ./ogclews_runs   # (or pass --clews-base/--clews-reform)""")
 
 

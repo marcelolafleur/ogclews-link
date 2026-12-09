@@ -7,8 +7,8 @@ import os
 
 import pytest
 
-from ogclews_link import golden, models, registry, serde
-from ogclews_link.registry import ModelEntry, venv_python
+from oglink import golden, models, registry, serde
+from oglink.registry import ModelEntry, venv_python
 
 
 def _make_env(root, layout):

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ogclews_link import clews_driver
+from oglink import clews_driver
 
 
 def _fixture_case(root: Path, name: str = "TinyCase") -> Path:
@@ -112,10 +112,10 @@ def test_scale_annual_demand_rejects_all_zero_rows(tmp_path):
 def test_muiogo_python_resolution(tmp_path, monkeypatch):
     fake = tmp_path / "python"
     fake.write_text("")
-    monkeypatch.setenv("OGCLEWS_MUIOGO_PYTHON", str(fake))
+    monkeypatch.setenv("OGLINK_MUIOGO_PYTHON", str(fake))
     assert clews_driver.muiogo_python() == str(fake)
     assert clews_driver.muiogo_python(override=str(fake)) == str(fake)
-    monkeypatch.setenv("OGCLEWS_MUIOGO_PYTHON", str(tmp_path / "gone"))
+    monkeypatch.setenv("OGLINK_MUIOGO_PYTHON", str(tmp_path / "gone"))
     if not (Path.home() / ".venvs" / "muiogo" / "bin" / "python").is_file():
         with pytest.raises(FileNotFoundError):
             clews_driver.muiogo_python()

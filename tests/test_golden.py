@@ -1,9 +1,9 @@
-"""Unit tests for ogclews_link.golden — the test-battery golden-record capture/compare.
+"""Unit tests for oglink.golden — the test-battery golden-record capture/compare.
 Synthetic SS/TPI result dicts; no model solves."""
 import numpy as np
 import pytest
 
-from ogclews_link import golden
+from oglink import golden
 
 
 def test_aggregates_ss_scalars():

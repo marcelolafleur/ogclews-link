@@ -8,7 +8,7 @@ import json
 import os
 import types
 
-from ogclews_link import registry
+from oglink import registry
 
 
 def _fake_py(tmp_path, name="fake-python"):

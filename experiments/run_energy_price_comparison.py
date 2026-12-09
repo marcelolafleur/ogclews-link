@@ -25,7 +25,7 @@ from functools import partial
 
 import numpy as np
 
-OUT_ROOT = os.environ.get("OGCLEWS_COMPARISON_OUT", "./ogclews_runs_energy_price_comparison")
+OUT_ROOT = os.environ.get("OGLINK_COMPARISON_OUT", "./ogclews_runs_energy_price_comparison")
 
 # (label, experiment name) -- each experiment applies the controlled +20% via one mechanism.
 MECHANISMS = [
@@ -95,13 +95,13 @@ def _write_csv(rows, path):
 
 
 def run():
-    from ogclews_link import experiments, framework, runtime, serde
-    from ogclews_link.country import PHL
+    from oglink import experiments, framework, runtime, serde
+    from oglink.country import PHL
 
-    # OGCLEWS_REBUILD=1 forces a fresh baseline solve -- REQUIRED after a calibration update, since the
+    # OGLINK_REBUILD=1 forces a fresh baseline solve -- REQUIRED after a calibration update, since the
     # baseline cache is keyed by {repo}-{version}-{calibration-name} and a same-name content change
     # (e.g. updated gamma/gamma_g) would otherwise silently reuse the stale baseline.
-    rebuild = os.environ.get("OGCLEWS_REBUILD") == "1"
+    rebuild = os.environ.get("OGLINK_REBUILD") == "1"
     cfg = runtime.RunnerConfig(num_workers=7, show_progress=False, rebuild=rebuild)
     print(f"Exporting the OG baseline once (rebuild={rebuild}) ...")
     template, _base_tpi, base_dir, arrays = runtime.export_baseline(PHL, OUT_ROOT, cfg=cfg)
