@@ -143,3 +143,39 @@ def test_cli_rejects_a_folder_that_is_not_a_solved_baseline(tmp_path):
     with pytest.raises(SystemExit, match="not a solved OG baseline run"):
         cli.main(["run", "energy_price_tfp", "--og-baseline", str(tmp_path / "empty"),
                   "--out", str(tmp_path / "out")])
+
+
+def test_country_warm_start_is_switched_on(monkeypatch):
+    import sys
+    import types
+    calls = []
+    mod = types.ModuleType("ogfake.warm_start")
+    mod.enable = lambda: calls.append(1) or True
+    monkeypatch.setitem(sys.modules, "ogfake", types.ModuleType("ogfake"))
+    monkeypatch.setitem(sys.modules, "ogfake.warm_start", mod)
+    assert og_runner._enable_country_warm_start("ogfake") is True and calls == [1]
+
+
+def test_country_without_a_warm_start_keeps_default_guesses():
+    assert og_runner._enable_country_warm_start("json") is False      # json has no warm_start module
+
+
+def _reform_args(tmp_path, monkeypatch, cfg):
+    seen = []
+
+    def stop(entry, args, label, log_path=None):
+        seen.append(args)
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(runtime.registry, "lookup", lambda c, path=None: _entry())
+    monkeypatch.setattr(runtime, "_run", stop)
+    monkeypatch.setattr(runtime.serde, "diff_against_baseline", lambda og, arr: {})
+    country = SimpleNamespace(scenario=SimpleNamespace(og_start_year=2025))
+    with pytest.raises(RuntimeError):
+        runtime.solve_reform(None, None, None, str(tmp_path), str(tmp_path / "r"), country, cfg=cfg)
+    return seen[0]
+
+
+def test_warm_start_is_on_by_default_and_can_be_switched_off(tmp_path, monkeypatch):
+    assert "--no-warm-start" not in _reform_args(tmp_path, monkeypatch, runtime.RunnerConfig())
+    assert "--no-warm-start" in _reform_args(tmp_path, monkeypatch, runtime.RunnerConfig(warm_start=False))

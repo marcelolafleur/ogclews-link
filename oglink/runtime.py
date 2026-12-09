@@ -33,6 +33,7 @@ class RunnerConfig:
     registry_path: str | None = None
     rebuild: bool = False            # force a fresh baseline solve, ignoring any cached one (e.g. to pick
                                      # up newer UN demographics or a re-baked calibration)
+    warm_start: bool = True              # switch on the country's own warm start for reform solves
     og_baseline_run: str | None = None   # a SOLVED baseline run folder (model_params.pkl + SS/ + TPI/) to
                                          # couple to as is; None -> the fallback builds one from the
                                          # country's files
@@ -180,6 +181,8 @@ def solve_reform(og_reform, baseline_arrays, health_shock, base_dir, reform_dir,
             "--og-start-year", str(country.scenario.og_start_year)]
     if entry.calibration:               # MUST match export-baseline's calibration (fresh rebuild)
         args += ["--calibration", entry.calibration]
+    if not cfg.warm_start:
+        args.append("--no-warm-start")
     source_run = _baseline_source_run(base_dir)
     if source_run:                      # the baseline was loaded from a solved run: start from its model
         args += ["--baseline-run", source_run]

@@ -94,5 +94,15 @@ country package's top level, which OG-ETH does not use, so every energy channel 
 Ethiopia even though the link-side model list called it couplable. Both lookups now also read
 `<pkg>.constants` (`og_runner._country_dicts`); Ethiopia's electricity resolves to industry 2, good 1.
 
-Still open: the boundary tests' stale-fork reference (section 5), and the health marginal is computed
-with OG-Core's plain demographics, without the country's income-group differences.
+Section 5 resolved: the tests now read a country's official repo (`upstream/main`) before its fork, and
+Ethiopia's expected electricity position is 2; with the old expectation the test now fails, as it should.
+The OG-ETH fork's `main` was also brought up to date (it was 198 commits behind; every country fork
+lagged its official repo, since a fork's `main` never updates itself).
+
+Warm start: switched on by default for reform solves (`og_runner._enable_country_warm_start`; off with
+`--no-warm-start`). OG-Core first seeds a reform from the baseline's own solution
+(`reform_use_baseline_solution`, on by default and in OG-ETH's model); the country's warm start is what it
+falls back to.
+
+Still open: the health marginal is computed with OG-Core's plain demographics, without the country's
+income-group differences.

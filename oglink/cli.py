@@ -33,6 +33,8 @@ def main(argv=None):
     rp.add_argument("--rebuild-baseline", action="store_true",
                     help="force a fresh baseline solve, ignoring any cached one (e.g. to pick up newer "
                          "UN demographics or a re-baked calibration)")
+    rp.add_argument("--no-warm-start", action="store_true",
+                    help="do not switch on the country's own warm start for the reform solve (on by default)")
     rp.add_argument("--og-baseline", default=None,
                     help="a SOLVED OG baseline run folder (model_params.pkl, SS/, TPI/), e.g. a country "
                          "example's OUTPUT_BASELINE or a MUIOGO OG run: the coupled run uses that model as "
@@ -162,7 +164,8 @@ def main(argv=None):
                                   config_file=args.countries)
         print(f"Country: {country.name} (un {country.un_code}, OG model {country.og_repo})")
         cfg = runtime.RunnerConfig(num_workers=args.workers, show_progress=not args.no_progress,
-                                   rebuild=args.rebuild_baseline, og_baseline_run=args.og_baseline)
+                                   rebuild=args.rebuild_baseline, og_baseline_run=args.og_baseline,
+                                   warm_start=not args.no_warm_start)
         if args.og_baseline:            # fail fast, before any subprocess: is it a solved baseline run?
             missing = [f for f in ("model_params.pkl", os.path.join("SS", "SS_vars.pkl"))
                        if not os.path.exists(os.path.join(args.og_baseline, f))]

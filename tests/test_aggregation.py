@@ -169,13 +169,15 @@ def _load_real(repo):
 
 
 def _committed_source(repo, path):
-    """The UPSTREAM text of ``path`` -- prefer ``origin/main`` (the stable upstream, so the test is robust
-    to the local checkout being on a feature branch / open PR), then ``HEAD``, then the working tree. So
-    these real-package tests assert the upstream calibration, not whatever branch/WIP a country repo
-    happens to be on."""
+    """The OFFICIAL text of ``path`` -- prefer ``upstream/main`` (the official repo, when the checkout is a
+    fork with an ``upstream`` remote), then ``origin/main`` (the official repo when it was cloned directly),
+    then ``HEAD``, then the working tree. So these real-package tests assert the official calibration, not
+    a feature branch, unfinished work, or a fork's ``main`` that nobody has synced (a fork's ``main`` never
+    updates itself: OG-ETH's was 198 commits behind in December 2026, so this test checked a calibration
+    the country had replaced)."""
     import subprocess
     rel = os.path.relpath(path, repo)
-    for ref in ("origin/main", "HEAD"):
+    for ref in ("upstream/main", "origin/main", "HEAD"):
         try:
             r = subprocess.run(["git", "-C", repo, "show", f"{ref}:{rel}"], capture_output=True, text=True,
                                check=False)
@@ -191,7 +193,7 @@ def _committed_source(repo, path):
     ("OG-PHL", 2, 0.79),    # UPSTREAM/committed: electricity joined with water in "Utilities" (aelec+awatr)
     ("OG-IDN", 2, 0.90),    # electricity in joined "Utilities" (aelec + awatr)
     ("OG-ZAF", 1, 1.00),    # electricity isolated as "Energy" (aelcg)
-    ("OG-ETH", 1, 1.00),    # electricity isolated as "Energy" (aelec)
+    ("OG-ETH", 2, 1.00),    # electricity isolated as "Electricity" (aelec); 7 industries (EAPD-DRB/OG-ETH#112)
 ])
 def test_real_electricity_industry_share(repo, exp_index, exp_share):
     loaded = _load_real(repo)

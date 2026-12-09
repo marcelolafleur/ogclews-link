@@ -120,6 +120,25 @@ def _package_un_code(og_package):
     return un_code
 
 
+def _enable_country_warm_start(og_package):
+    """Switch on the country's own warm start, as its example scripts do: ``<pkg>.warm_start.enable()``
+    seeds OG-Core's steady-state starting guess from a solution the country ships. OG-Core tries the
+    baseline's own solution first for a reform (``reform_use_baseline_solution``); the warm start is what
+    it falls back to if that fails. Returns True when a warm start is active; a country without one, or
+    without a stored seed, keeps OG-Core's default guesses."""
+    try:
+        ws = importlib.import_module(f"{og_package}.warm_start")
+    except ImportError:
+        print(f"[og_runner] warm start: {og_package} ships none; OG-Core's default starting guesses",
+              file=sys.stderr)
+        return False
+    active = bool(getattr(ws, "enable", lambda: False)())
+    print(f"[og_runner] warm start: {og_package}'s own warm start "
+          + ("switched on" if active else "found but has no stored seed; default starting guesses"),
+          file=sys.stderr)
+    return active
+
+
 SAVED_PARAMS = "model_params.pkl"     # what OG-Core's runner saves next to a solved run's SS/ and TPI/
 
 
@@ -689,6 +708,8 @@ def solve_reform(a):
     # where OG-Core finds the solved baseline's SS/ and TPI/: the saved run itself when the baseline was
     # loaded (--baseline-run), else the link's cache folder the old builder solved into
     a.og_baseline_dir = a.baseline_run or a.baseline_dir
+    if not a.no_warm_start:              # before any solve below, including the step-by-step one
+        _enable_country_warm_start(a.og_package)
     if a.baseline_run:
         r = _saved_reform_base(a, a.reform_dir, a.og_baseline_dir)
     else:   # fallback: rebuild from the country's files (the pre-December design)
@@ -768,6 +789,8 @@ def main(argv=None):
                         "its saved model (no rebuild), and OG-Core reads the baseline's results there")
     s.add_argument("--ss", action="store_true")
     s.add_argument("--no-progress", action="store_true")
+    s.add_argument("--no-warm-start", action="store_true",
+                   help="do not switch on the country's own warm start (on by default)")
     s.set_defaults(func=solve_reform)
 
     a = ap.parse_args(argv)
