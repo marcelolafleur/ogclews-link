@@ -69,13 +69,6 @@ class CountryConfig:
     # mortality h(s) + excess_deaths and morbidity g(s) + YLD-rate magnitude. None -> placeholders.
     gbd_burden_csv: str | None = None
     gbd_year: int = 2023
-    # Emissions->deaths dose-response multiplier M = (energy sector's share of ambient PM2.5 MASS) x
-    # (CRF elasticity at the country's exposure). The health channel maps a power-sector PM2.5 emissions
-    # change to an ambient-PM2.5 deaths change by total_deaths x M x emissions_change, NOT 1:1 (M=1) --
-    # power is only ~10% of ambient PM2.5 and the CRF is concave. Per-country, from McDuffie 2021; see
-    # data/pm25_health.json + docs/design/emissions-to-health-dose-response.md. None -> channel warns and
-    # falls back to M=1.0 (naive 1:1).
-    pm25_dose_response: float | None = None
     # The linker settings this country changes from oglink/data/oglink_default_parameters.json, e.g.
     # {"pm25_source_shares": {"energy": 12.0}}: only what differs (see oglink/parameters.py). A countries
     # file gives them as the entry's "parameters" block; a relative file path in it is read from that
@@ -156,17 +149,6 @@ def _resolve_gbd_csv(location_name: str, year: int):
     return None
 
 
-def _resolve_dose_response(name: str):
-    """Per-country emissions->deaths multiplier M from data/pm25_health.json, or None if absent."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "pm25_health.json")
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            row = json.load(f).get("countries", {}).get(name)
-        return float(row["multiplier_M"]) if row and row.get("multiplier_M") is not None else None
-    except (OSError, ValueError, KeyError):
-        return None
-
-
 PHL = CountryConfig(
     name="Philippines",
     un_code="608",
@@ -191,7 +173,6 @@ PHL = CountryConfig(
         og_start_year=2025,
     ),
     gbd_burden_csv=_resolve_gbd_csv("Philippines", 2023),  # IHME-GBD_2023_DATA/*.csv if present, else None (health skips)
-    pm25_dose_response=_resolve_dose_response("Philippines"),  # M ~= 0.082 (energy 9.8% x CRF elast 0.84)
 )
 
 
@@ -213,8 +194,8 @@ def config_from_dict(d: dict) -> CountryConfig:
     """Build a CountryConfig from one countries-JSON entry. Required keys: name, un_code, og_repo,
     gdp_musd, og_start_year, power_prefix (the silent-zero trap fields are deliberately NOT defaultable
     from JSON). Scenario dirs default to the MUIOGO-install resolution (env vars / --clews-* flags),
-    exactly like the packaged PHL; explicit base_dir/reform_dir entries override. gbd_burden_csv and
-    pm25_dose_response default to the repo's shared data resolved by country name."""
+    exactly like the packaged PHL; explicit base_dir/reform_dir entries override. gbd_burden_csv defaults
+    to the repo's shared data resolved by country name."""
     d = dict(d)
     missing = [k for k in _REQUIRED_COUNTRY_KEYS if d.get(k) in (None, "")]
     if missing:
@@ -265,7 +246,6 @@ def config_from_dict(d: dict) -> CountryConfig:
         d["public_power_markers"] = tuple(d["public_power_markers"])
     if "gbd_burden_csv" not in d:
         d["gbd_burden_csv"] = _resolve_gbd_csv(name, int(d.get("gbd_year", 2023)))
-    d.setdefault("pm25_dose_response", _resolve_dose_response(name))
     d["gdp_musd"] = float(d["gdp_musd"])
     return CountryConfig(units=units, scenario=scenario, **d)
 

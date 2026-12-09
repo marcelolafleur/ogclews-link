@@ -9,7 +9,8 @@ Three layers, each changing only what it names:
                automatically, as MUIOGO keeps ``ogcParams.json`` for OG runs), or a file named with
                ``oglink run --params <file>``.
 
-A file holds only the settings it changes; keys starting with ``_`` are comments. Before any model
+A file holds only the settings it changes; keys starting with ``_`` are comments. A list of rules
+(``pm25_tech_sectors``) is not replaced: a layer's rules are tried before the ones below it. Before any model
 solves, every layer is checked: unknown setting names, wrong types and out-of-range values stop the run
 with a plain message. The run record lists each setting's final value and the layer that set it.
 
@@ -28,7 +29,7 @@ from . import pm25_shares
 DEFAULTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data",
                              "oglink_default_parameters.json")
 RUN_FILE_NAME = "oglinkParams.json"
-_TYPES = {"float", "int", "bool", "str", "shares"}
+_TYPES = {"float", "int", "bool", "str", "shares", "rules"}
 
 
 def load_defaults() -> dict:
@@ -58,9 +59,16 @@ def read_params_file(path: str) -> dict:
 def _check_value(name: str, value, spec: dict, where: str) -> None:
     kind = spec["type"]
     if value is None:
-        if kind in ("str", "shares"):        # null = back to the default behaviour
+        if kind in ("str", "shares") or spec.get("nullable"):   # null = back to the default behaviour
             return
         raise ValueError(f"{name} ({where}) cannot be null")
+    if kind == "rules":
+        if not isinstance(value, list) or not all(
+                isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) and x for x in r)
+                for r in value):
+            raise TypeError(f"{name} ({where}) must be a list of [pattern, sector] pairs of text, "
+                            f"got {value!r}")
+        return
     if kind == "bool" and not isinstance(value, bool):
         raise TypeError(f"{name} ({where}) must be true or false, got {value!r}")
     if kind == "int" and (isinstance(value, bool) or not isinstance(value, int)):
@@ -143,7 +151,10 @@ def resolve(country, run_file: str | None = None) -> LinkParameters:
     set_by = dict.fromkeys(defaults, "default")
     for layer, given in (("country", country_values), ("run", run_values)):
         for k, v in given.items():
-            values[k] = v
+            if defaults[k]["type"] == "rules":   # a layer's rules are tried before those below it
+                values[k] = [list(r) for r in v] + list(values[k] or [])
+            else:
+                values[k] = v
             set_by[k] = layer
 
     area = values["pm25_shares_area"] or name

@@ -3,11 +3,13 @@
 The health channel needs two separate country inputs:
 
 - GBD 2023 ambient-PM2.5-attributable deaths and disability by age: the baseline burden and age profiles.
-- The country's emissions-to-health multiplier in `oglink/data/pm25_health.json`: the energy-sector
-  contribution to ambient PM2.5 multiplied by the approximate concentration-response elasticity.
+- Where the country's outdoor PM2.5 comes from, by source (McDuffie et al. 2021, below), and the
+  deaths-to-PM2.5 elasticity at the country's exposure (`oglink/data/pm25_health.json`).
 
-The multiplier does not replace the burden CSV. The current channel stages a mortality shock and
-changes effective labour from the reform's emissions change; it does not constrain CLEWS activity.
+The channel weights each source's CLEWS emissions change by that source's share of the air, turns the
+result into a change in deaths and illness, and passes it to OG as a mortality shock and an
+effective-labour change; it does not constrain CLEWS activity. Method:
+`docs/design/emissions-to-health-dose-response.md`.
 
 ## Bundled country coverage
 

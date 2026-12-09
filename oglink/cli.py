@@ -224,6 +224,33 @@ def main(argv=None):
                       + (f", other sectors scaled by {scaled:.3f}" if isinstance(scaled, float) else ""))
             print(f"PM2.5 source shares: {shares.not_attributed(country.scenario.og_start_year):.1f}% "
                   "not attributed to any listed source")
+        # The health channel's outdoor-air change, computed now so a technology no rule assigns, or a
+        # missing elasticity, stops the run before the solve rather than after it.
+        import inspect as _inspect
+        try:
+            uses_health = "channels.health(" in _inspect.getsource(exp)
+        except (OSError, TypeError):
+            uses_health = False
+        if uses_health and len(pre) == 2 and country.gbd_burden_csv and shares is not None:
+            from . import air_quality
+            try:
+                air = air_quality.for_country(country)
+                elasticity = air_quality.crf_elasticity(country)
+            except ValueError as e:
+                raise SystemExit(f"health inputs: {e}") from e
+            if elasticity is None:
+                raise SystemExit(f"health inputs: no PM2.5 deaths elasticity for {country.name}; set "
+                                 "pm25_crf_elasticity (see oglink/data/oglink_default_parameters.json)")
+            y0, y1 = air["years"]
+            print(f"Outdoor PM2.5, reform vs base, {y0}-{y1}: {100 * air['air_change']:+.2f}% "
+                  f"(deaths elasticity {elasticity:g})")
+            for s, v in sorted(air["by_sector"].items(), key=lambda kv: kv[1]["contribution"]):
+                if v["modelled_by_clews"] and abs(v["contribution"]) >= 5e-5:
+                    print(f"  {s:20} {v['share_pct']:5.1f}% of the air x {100 * v['emissions_change']:+6.1f}% "
+                          f"emissions = {100 * v['contribution']:+.2f} points")
+            if air["too_thin_in_clews"]:
+                print("  counted as unchanged (too little of CLEWS's PM2.5 to judge): "
+                      + ", ".join(f"{s} ({v:.2f}%)" for s, v in air["too_thin_in_clews"].items()))
         entry = registry.lookup(country)    # OG-model provenance for the manifest (and fail-fast)
         print(f"OG model: {entry.package}, run with {entry.env_python}\n  from {entry.source}")
         if args.og_baseline:                # the solved run says which model it is: check it matches

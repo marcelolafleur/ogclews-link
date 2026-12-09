@@ -23,11 +23,58 @@
     "type": "str",
     "value": null
   },
+  "pm25_tech_sectors": {
+    "title": "Which source sector each CLEWS technology belongs to",
+    "description": "Ordered [pattern, sector] rules matched against each PM2.5-emitting CLEWS technology code without its country prefix (PHL_POW_PP_COAL is matched as POW_PP_COAL; '*' matches anything; the first match wins). A sector may be a McDuffie group (energy, industry, residential, transport, dust); 'none' leaves a technology out on purpose. Rules given for a country or a run are tried before these defaults. Fuel and process combustion in fishing and agriculture count as McDuffie's 'other combustion'; road vehicles as road transport; rail, shipping and aviation as non-road transport.",
+    "type": "rules",
+    "value": [
+      ["POW_*COAL*", "energy_coal"],
+      ["POW_*", "energy_noncoal"],
+      ["PRO_*COAL*", "energy_coal"],
+      ["PRO_*", "energy_noncoal"],
+      ["INDU_*COAL*", "industry_coal"],
+      ["INDU_*", "industry_noncoal"],
+      ["IND_*COAL*", "industry_coal"],
+      ["IND_*", "industry_noncoal"],
+      ["HOU_*COAL*", "residential_coal"],
+      ["HOU_*BIOM*", "residential_biofuel"],
+      ["HOU_*", "residential_other"],
+      ["SER_*", "commercial"],
+      ["COM_*", "commercial"],
+      ["TRA_*RAIL*", "nonroad_transport"],
+      ["TRA_*SHIP*", "nonroad_transport"],
+      ["TRA_*AVI*", "nonroad_transport"],
+      ["TRA_*", "road_transport"],
+      ["FSH_*", "other_combustion"],
+      ["AGR_*", "other_combustion"]
+    ]
+  },
+  "pm25_min_clews_share_pct": {
+    "title": "Smallest CLEWS emissions share for a sector to count as modelled",
+    "description": "A sector whose technologies make less than this % of CLEWS's PM2.5 emissions (in the base, over the years used) is treated as unchanged by the policy: CLEWS represents it too thinly for its % change to mean anything (e.g. one small gas plant standing in for all non-coal power). Such sectors are listed in the run's output.",
+    "type": "float",
+    "value": 1.0,
+    "range": {"min": 0.0, "max": 100.0}
+  },
+  "pm25_crf_elasticity": {
+    "title": "How strongly PM2.5 deaths respond to a change in PM2.5",
+    "description": "The % change in PM2.5-attributable deaths for a 1% change in population-weighted PM2.5, at the country's exposure (the concentration-response curve is concave, so it falls as air gets dirtier). Null means the country's value in oglink/data/pm25_health.json.",
+    "type": "float",
+    "value": null,
+    "nullable": true,
+    "range": {
+      "min": 0.0,
+      "max": 2.0
+    }
+  },
   "health_phase_in_periods": {
     "title": "Years for the health effects to phase in",
     "description": "Model periods (years) over which the morbidity effect on effective labour ramps up to its full size; the mortality shock uses the same phase-in.",
     "type": "int",
     "value": 5,
-    "range": {"min": 1, "max": 100}
+    "range": {
+      "min": 1,
+      "max": 100
+    }
   }
 }
