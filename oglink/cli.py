@@ -248,6 +248,12 @@ def main(argv=None):
                 if v["modelled_by_clews"] and abs(v["contribution"]) >= 5e-5:
                     print(f"  {s:20} {v['share_pct']:5.1f}% of the air x {100 * v['emissions_change']:+6.1f}% "
                           f"emissions = {100 * v['contribution']:+.2f} points")
+            if air["shares_follow_clews"]:
+                print(f"  shares moved with CLEWS's baseline emissions from {air['shares_anchor_year']}")
+                for s, g in air["large_moves"].items():
+                    print(f"  check: CLEWS's baseline moves {s} x{g['growth_first_year']:.2f} by {y0} and "
+                          f"x{g['growth_last_year']:.2f} by {y1} -- a calibration artifact? "
+                          "(pm25_shares_follow_clews: false keeps the shares fixed)")
             if air["too_thin_in_clews"]:
                 print("  counted as unchanged (too little of CLEWS's PM2.5 to judge): "
                       + ", ".join(f"{s} ({v:.2f}%)" for s, v in air["too_thin_in_clews"].items()))

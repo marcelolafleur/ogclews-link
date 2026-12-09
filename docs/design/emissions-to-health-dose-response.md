@@ -38,6 +38,19 @@ Most of the new figure is coal power: 5.8% of the air × −44.5% emissions = �
 adds −0.5 points. Household coal cooking, 43% of CLEWS's PM2.5 in this case (an artifact of the case's
 cooking calibration), barely matters, because McDuffie gives household coal only 1.0% of the air.
 
+## Shares that move over time
+
+McDuffie's shares describe 2017. By default (`pm25_shares_follow_clews`), each modelled sector's
+contribution to the air grows or shrinks with its own **baseline** emissions in CLEWS from that year (the
+nearest CLEWS year is used; 2020 for the GOLD case). Sectors CLEWS does not model, or represents too
+thinly, keep their contribution. The reform is compared with this moving baseline. Shares a user gives as a
+path through time are used as given.
+
+In the GOLD case this moves the result only slightly (−3.08% fixed, −3.19% moving), but it carries the
+case's cooking artifact into the shares: CLEWS moves household biomass ×0.38 by 2025 and to zero by 2034,
+and household coal ×9 to ×16. The run flags any sector moved more than threefold, as a possible
+calibration artifact; `pm25_shares_follow_clews: false` keeps the shares fixed.
+
 ## How technologies are assigned to sectors
 
 The linker setting `pm25_tech_sectors` is an ordered list of `[pattern, sector]` rules. Each rule is
@@ -83,6 +96,8 @@ technology out on purpose.
 | `pm25_shares_area` | the country's name (e.g. `"Manila"` for a city case) |
 | `pm25_tech_sectors` | the rules above |
 | `pm25_min_clews_share_pct` | 1.0 |
+| `pm25_shares_follow_clews` | true |
+| `pm25_shares_year` | the table's year (2017) |
 | `pm25_crf_elasticity` | the country's value in `pm25_health.json` |
 | `health_phase_in_periods` | 5 |
 
@@ -116,8 +131,8 @@ matters.
 
 ## Known limits
 
-- **Shares are fixed at 2017** unless a user supplies a path through time. Letting CLEWS move them with
-  each source's baseline emissions is the planned next step.
+- **Moving shares trust CLEWS's baseline trends.** Where those are calibration artifacts (Philippine
+  cooking), the shares inherit them; the run flags large moves.
 - **Gases that form particles** (SO₂, NOx, NH₃) are assumed to move with each sector's PM2.5. True for
   fuel switching; wrong for, say, scrubbers that cut sulphur without cutting coal. Fixing it needs CLEWS to
   track those gases and a source–receptor model such as TM5-FASST.

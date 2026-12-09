@@ -11,6 +11,9 @@ The change in population-weighted ambient PM2.5 is
   matches anything; the first matching rule wins). A rule's sector
   may be a McDuffie group (``energy``, ``residential``, ``transport``, ...), which moves all its sectors
   together. The target ``none`` leaves a technology out on purpose.
+* The shares move over time with CLEWS's baseline (setting ``pm25_shares_follow_clews``): a sector whose
+  baseline emissions double between the shares' year and 2040 has twice the contribution to the air in
+  2040. Shares a user gives as a path through time are used as given.
 * Sectors CLEWS does not model (dust, agriculture, ...) count as unchanged, and so do sectors CLEWS
   represents too thinly: under ``pm25_min_clews_share_pct`` of its PM2.5 (default 1%), where one small
   plant would otherwise stand in for a whole sector.
@@ -85,9 +88,16 @@ def _members(target: str, sectors: set) -> tuple:
 
 
 def air_quality_change(base_dir, reform_dir, shares: pm25_shares.SourceShares, rules, *,
-                       species: str = "PM2_5", years, min_clews_share_pct: float = 1.0) -> dict:
+                       species: str = "PM2_5", years, min_clews_share_pct: float = 1.0,
+                       follow_clews: bool = True, shares_year: int | None = None) -> dict:
     """The fractional change in population-weighted PM2.5 between the CLEWS base and reform, averaged
-    over ``years``, with the sector-by-sector detail behind it."""
+    over ``years``, with the sector-by-sector detail behind it.
+
+    With ``follow_clews`` (and shares that do not already vary by year), the shares move over time with
+    CLEWS's BASELINE emissions: each modelled sector's contribution to the air grows or shrinks with its
+    own baseline emissions from ``shares_year`` (the year the shares describe; the nearest CLEWS year is
+    used), while sectors CLEWS does not model, or represents too thinly, keep their contribution. The
+    reform is compared with that moving baseline."""
     base = tech_emissions(base_dir, species)
     reform = tech_emissions(reform_dir, species)
     techs = base.index.union(reform.index)
@@ -127,41 +137,77 @@ def air_quality_change(base_dir, reform_dir, shares: pm25_shares.SourceShares, r
     clews_share = {s: 100.0 * float(b.loc[[t for t, v in mapping.items() if v == s]].sum().sum()) / total_base
                    for s in targets}
     too_thin = sorted(s for s in targets if clews_share[s] < min_clews_share_pct)
-    change, zero_base = {}, []
-    for target in sorted(set(targets) - set(too_thin), key=lambda t: t in sectors):   # groups first
-        tts = [t for t, s in mapping.items() if s == target]
-        eb, er = b.loc[tts].sum(), r.loc[tts].sum()
-        ratio = {}
-        for y in years:
-            if eb[y] > 0:
-                ratio[y] = float(er[y] / eb[y]) - 1.0
-            else:
-                ratio[y] = 0.0
-                if er[y] > 0:
-                    zero_base.append((target, y))
+    modelled = sorted(set(targets) - set(too_thin), key=lambda t: t in sectors)   # groups first
+    sec_b, sec_r = {}, {}          # each share sector's CLEWS base and reform emissions, all years
+    for target in modelled:
+        tts = [t for t, v in mapping.items() if v == target]
         for m in _members(target, sectors):
-            change[m] = ratio
+            sec_b[m], sec_r[m] = base.loc[tts].sum(), reform.loc[tts].sum()
 
-    by_year, by_sector = {}, {}
+    evolve = bool(follow_clews) and None in shares.by_year
+    anchor = None
+    if evolve:
+        ref = int(shares_year) if shares_year is not None else years[0]
+        anchor = min((int(y) for y in base.columns), key=lambda y: (abs(y - ref), y))
+    held = sorted(s for s in sec_b if evolve and sec_b[s][anchor] <= 0)   # nothing to grow from
+
+    by_year, share_y, contrib_y, change_y, zero_base = {}, {}, {}, {}, set()
     for y in years:
-        w = shares.at(y)
-        by_year[y] = sum(w[s] / 100.0 * change[s][y] for s in change)
+        w0 = shares.at(y)
+        rest = 100.0 - sum(w0.values())               # not attributed to any listed sector: constant
+        c_b, c_r = {}, {}
+        for s in w0:
+            growth = 1.0
+            if evolve and s in sec_b and s not in held:
+                growth = float(sec_b[s][y] / sec_b[s][anchor])
+            ratio = 1.0
+            if s in sec_b:
+                if sec_b[s][y] > 0:
+                    ratio = float(sec_r[s][y] / sec_b[s][y])
+                elif sec_r[s][y] > 0:
+                    zero_base.add(s)
+            c_b[s] = w0[s] * growth
+            c_r[s] = c_b[s] * ratio
+        p_b = sum(c_b.values()) + rest
+        p_r = sum(c_r.values()) + rest
+        by_year[y] = p_r / p_b - 1.0
+        share_y[y] = {s: 100.0 * v / p_b for s, v in c_b.items()}
+        contrib_y[y] = {s: (c_r[s] - c_b[s]) / p_b for s in c_b}
+        change_y[y] = {s: (c_r[s] / c_b[s] - 1.0) if c_b[s] else 0.0 for s in c_b}
+
+    # sectors whose baseline contribution CLEWS moves more than threefold from the shares' year: shown
+    # to the user, because a baseline trend that large may be a CLEWS calibration artifact
+    large_moves = {}
+    if evolve:
+        for s in sorted(set(sec_b) - set(held)):
+            g = [float(sec_b[s][y] / sec_b[s][anchor]) for y in years]
+            if max(g) > 3.0 or min(g) < 1.0 / 3.0:
+                large_moves[s] = {"growth_first_year": g[0], "growth_last_year": g[-1]}
+
     n = len(years)
+    by_sector = {}
     for s in sorted(sectors):
-        w_mean = sum(shares.at(y)[s] for y in years) / n
-        c_mean = sum(change[s][y] for y in years) / n if s in change else 0.0
-        by_sector[s] = {"share_pct": w_mean, "emissions_change": c_mean,
-                        "contribution": sum(shares.at(y)[s] / 100.0 * change[s][y] for y in years) / n
-                        if s in change else 0.0,
-                        "modelled_by_clews": s in change}
+        by_sector[s] = {
+            "share_pct": sum(share_y[y][s] for y in years) / n,
+            "share_pct_first_year": share_y[years[0]][s],
+            "share_pct_last_year": share_y[years[-1]][s],
+            "emissions_change": sum(change_y[y][s] for y in years) / n,
+            "contribution": sum(contrib_y[y][s] for y in years) / n,
+            "modelled_by_clews": s in sec_b,
+        }
     return {
         "air_change": sum(by_year.values()) / n,
         "by_year": by_year,
         "by_sector": by_sector,
         "years": [years[0], years[-1]],
+        "shares_follow_clews": evolve,
+        "shares_anchor_year": anchor,
+        "shares_year": shares_year,
+        "held_constant_no_anchor_emissions": held,
+        "large_moves": large_moves,
         "assignment": {t: s for t, s in mapping.items()},
         "left_out": sorted(t for t, s in mapping.items() if s == NONE),
-        "new_sources_ignored": sorted({t for t, _ in zero_base}),
+        "new_sources_ignored": sorted(zero_base),
         "too_thin_in_clews": {s: clews_share[s] for s in too_thin},
         "min_clews_share_pct": min_clews_share_pct,
         "clews_base_share_by_target": {
@@ -201,4 +247,16 @@ def for_country(country, years=None) -> dict:
     return air_quality_change(
         country.scenario.base_dir, country.scenario.reform_dir, shares, get(country, "pm25_tech_sectors"),
         species=species, years=list(years) if years is not None else list(range(start, start + 10)),
-        min_clews_share_pct=float(get(country, "pm25_min_clews_share_pct")))
+        min_clews_share_pct=float(get(country, "pm25_min_clews_share_pct")),
+        follow_clews=bool(get(country, "pm25_shares_follow_clews")),
+        shares_year=_shares_year(country, shares))
+
+
+def _shares_year(country, shares):
+    """The year the shares describe: the setting, else the bundled table's year if the shares came from
+    it (McDuffie: 2017), else None (the first year of the window is used)."""
+    from .parameters import get
+    value = get(country, "pm25_shares_year")
+    if value is not None:
+        return int(value)
+    return next((s.get("data_year") for s in shares.steps if s.get("layer") == "default"), None)

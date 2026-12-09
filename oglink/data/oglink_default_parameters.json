@@ -56,6 +56,20 @@
     "value": 1.0,
     "range": {"min": 0.0, "max": 100.0}
   },
+  "pm25_shares_follow_clews": {
+    "title": "Let CLEWS move the source shares over time",
+    "description": "When true, each sector's contribution to the air grows or shrinks with its own baseline emissions in CLEWS from the year the shares describe (so a growing coal fleet takes a growing share of the air); sectors CLEWS does not model keep their contribution. Shares given as a path through time are used as given.",
+    "type": "bool",
+    "value": true
+  },
+  "pm25_shares_year": {
+    "title": "The year the source shares describe",
+    "description": "Where moving the shares with CLEWS starts (the nearest CLEWS year is used). Null means the bundled table's year (2017) when the shares came from it, else the first year of the OG window.",
+    "type": "int",
+    "value": null,
+    "nullable": true,
+    "range": {"min": 1900, "max": 2200}
+  },
   "pm25_crf_elasticity": {
     "title": "How strongly PM2.5 deaths respond to a change in PM2.5",
     "description": "The % change in PM2.5-attributable deaths for a 1% change in population-weighted PM2.5, at the country's exposure (the concentration-response curve is concave, so it falls as air gets dirtier). Null means the country's value in oglink/data/pm25_health.json.",

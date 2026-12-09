@@ -123,3 +123,68 @@ def test_years_outside_the_window_do_not_count(tmp_path):
     path_r = {"PHL_POW_PP_COAL": {y: (5.0 if y >= 2030 else 10.0) for y in YEARS}}
     res = _run(tmp_path, path_b, path_r)
     assert res["air_change"] == pytest.approx(0.5 * -0.5 * PHL.at()["energy_coal"] / 100)
+
+
+# --- shares moved over time by CLEWS's baseline ---------------------------------------------------
+
+ALL = list(range(2020, 2035))
+
+
+def _case_all(path, emissions: dict):
+    path.mkdir(parents=True)
+    rows = [["RE1", t, "PM2_5", y, f(y)] for t, f in emissions.items() for y in ALL]
+    pd.DataFrame(rows, columns=["r", "t", "e", "y", "AnnualTechnologyEmission"]).to_csv(
+        path / "AnnualTechnologyEmission.csv", index=False)
+    return str(path)
+
+
+def _run_all(tmp_path, base, reform, **kw):
+    return aq.air_quality_change(_case_all(tmp_path / "b", base), _case_all(tmp_path / "r", reform), PHL, RULES,
+                                 years=YEARS, **kw)
+
+
+def test_a_sector_growing_in_the_baseline_takes_a_bigger_share(tmp_path):
+    # coal power's baseline emissions double from 2020: switching it off removes its GROWN share
+    grow = {"PHL_POW_PP_COAL": lambda y: 10.0 if y < 2025 else 20.0, "PHL_TRA_CAR_LIQ": lambda y: 5.0}
+    off = {"PHL_POW_PP_COAL": lambda y: 0.0, "PHL_TRA_CAR_LIQ": lambda y: 5.0}
+    res = _run_all(tmp_path, grow, off, shares_year=2020)
+    w = PHL.at()["energy_coal"]
+    grown = 2 * w / (100 + w)                        # its contribution doubles; the total grows with it
+    assert res["air_change"] == pytest.approx(-grown)
+    assert res["by_sector"]["energy_coal"]["share_pct"] == pytest.approx(100 * grown)
+    assert res["shares_anchor_year"] == 2020 and res["shares_follow_clews"] is True
+
+
+def test_fixed_shares_when_switched_off(tmp_path):
+    grow = {"PHL_POW_PP_COAL": lambda y: 10.0 if y < 2025 else 20.0}
+    off = {"PHL_POW_PP_COAL": lambda y: 0.0}
+    res = _run_all(tmp_path, grow, off, shares_year=2020, follow_clews=False)
+    assert res["air_change"] == pytest.approx(-PHL.at()["energy_coal"] / 100)
+
+
+def test_nearest_clews_year_is_the_anchor(tmp_path):
+    flat = {"PHL_POW_PP_COAL": lambda y: 10.0}
+    assert _run_all(tmp_path, flat, flat, shares_year=2017)["shares_anchor_year"] == 2020
+
+
+def test_a_sector_with_no_emissions_in_the_anchor_year_is_held(tmp_path):
+    late = {"PHL_POW_PP_COAL": lambda y: 0.0 if y < 2025 else 10.0, "PHL_TRA_CAR_LIQ": lambda y: 10.0}
+    res = _run_all(tmp_path, late, late, shares_year=2020)
+    assert res["held_constant_no_anchor_emissions"] == ["energy_coal"]
+    assert res["by_sector"]["energy_coal"]["share_pct"] == pytest.approx(PHL.at()["energy_coal"], rel=0.05)
+
+
+def test_large_baseline_moves_are_flagged(tmp_path):
+    collapse = {"PHL_HOU_COOK_BIOM": lambda y: 10.0 if y == 2020 else 1.0, "PHL_POW_PP_COAL": lambda y: 10.0}
+    res = _run_all(tmp_path, collapse, collapse, shares_year=2020)
+    assert "residential_biofuel" in res["large_moves"] and "energy_coal" not in res["large_moves"]
+
+
+def test_a_user_path_through_time_is_used_as_given(tmp_path):
+    path = apply_layer(PHL, {"energy_coal": {"2025": 5.0, "2034": 5.0}}, "run", "test")
+    grow = {"PHL_POW_PP_COAL": lambda y: 10.0 if y < 2025 else 20.0}
+    off = {"PHL_POW_PP_COAL": lambda y: 0.0}
+    res = aq.air_quality_change(_case_all(tmp_path / "b", grow), _case_all(tmp_path / "r", off), path, RULES,
+                                years=YEARS, shares_year=2020)
+    assert res["shares_follow_clews"] is False
+    assert res["air_change"] == pytest.approx(-0.05)
