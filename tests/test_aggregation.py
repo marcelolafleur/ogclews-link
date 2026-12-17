@@ -190,7 +190,7 @@ def _committed_source(repo, path):
 
 
 @pytest.mark.parametrize("repo,exp_index,exp_share", [
-    ("OG-PHL", 2, 0.79),    # UPSTREAM/committed: electricity joined with water in "Utilities" (aelec+awatr)
+    ("OG-PHL", 3, 1.00),    # electricity isolated as "Electricity"; 8 industries (EAPD-DRB/OG-PHL#113)
     ("OG-IDN", 2, 0.90),    # electricity in joined "Utilities" (aelec + awatr)
     ("OG-ZAF", 1, 1.00),    # electricity isolated as "Energy" (aelcg)
     ("OG-ETH", 2, 1.00),    # electricity isolated as "Electricity" (aelec); 7 industries (EAPD-DRB/OG-ETH#112)
@@ -209,15 +209,16 @@ def test_real_electricity_industry_share(repo, exp_index, exp_share):
     assert t.diluted is False
 
 
-def test_real_phl_energy_consumption_good_is_mostly_not_electricity():
+def test_real_phl_electricity_consumption_good_is_pure():
+    """Since EAPD-DRB/OG-PHL#113 households buy electricity as its own good (6 goods), so a consumption-side
+    electricity shock passes through undiluted."""
     loaded = _load_real("OG-PHL")
     if loaded is None:
         pytest.skip("OG-PHL not present locally")
     sam, _, cons = loaded
     plan = ag.weighted_shock(sam, cons, "electricity", 0.20, axis="consumption")
     t = plan.targets[0]
-    assert t.share < 0.5 and t.diluted               # ~39%: the "Energy & water" good is mostly mining
-    assert plan.warnings
+    assert t.group == "Electricity" and t.share == pytest.approx(1.0) and not t.diluted
 
 
 def test_real_apply_on_ogcore_specifications():
