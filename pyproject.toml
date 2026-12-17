@@ -38,23 +38,24 @@ dependencies = [
     "pandas>=1.2.5",
     "scipy>=1.7.1",
     "openpyxl>=3.1.2",   # read the CLEWS cost-of-electricity workbooks
-    "matplotlib",        # the figure/deck subpackage (python -m ogclews_link.viz)
+    "matplotlib",        # the figure/deck subpackage (python -m oglink.viz)
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=6.0", "pytest-xdist", "ruff>=0.16,<0.17"]  # ruff pinned to a minor: default rule set moves between minors
 
 [project.scripts]
-ogclews-link = "ogclews_link.cli:main"
+ogclews-link = "oglink.cli:main"
+oglink = "oglink.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/marcelolafleur/ogclews-link"
 
 [tool.setuptools.packages.find]
-include = ["ogclews_link*"]              # catches ogclews_link AND ogclews_link.viz
+include = ["oglink*"]              # catches oglink AND oglink.viz
 
 [tool.setuptools.package-data]
-ogclews_link = ["data/*.json", "data/*.csv", "demographic_data/*.csv"]
+oglink = ["data/*.json", "data/*.csv", "demographic_data/*.csv"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
@@ -77,3 +78,8 @@ ignore = [
 "scripts/setup.py" = ["UP031", "PLW1510"]
 # test helpers use range()/tuple defaults deliberately (immutable, never mutated)
 "tests/*" = ["B008"]
+# files kept byte-identical to MUIOGO's oglink (synced, not edited here); MUIOGO lints them with its
+# own config. TRY004 would change the exception type writeback raises, so it is not a style-only fix.
+"oglink/writeback.py" = ["TRY004"]
+"tests/test_price_and_sam.py" = ["B008", "I001"]
+"tests/test_ss_solves_in_process.py" = ["B008", "SIM102"]

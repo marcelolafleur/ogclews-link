@@ -16,7 +16,7 @@ import os
 
 import numpy as np
 
-from ogclews_link import (  # noqa: F401
+from oglink import (  # noqa: F401
     channels,
     framework,
     og_runner,
@@ -24,8 +24,8 @@ from ogclews_link import (  # noqa: F401
     report,
     signals,
 )
-from ogclews_link.country import PHL
-from ogclews_link.experiments import ACROSS_STEPS
+from oglink.country import PHL
+from oglink.experiments import ACROSS_STEPS
 
 # Repo-relative: outputs land in THIS checkout's ogclews_runs/, whichever worktree runs it
 # (a hardcoded main-repo path here once wrote a worktree's results into the wrong tree).
@@ -67,7 +67,7 @@ def main():
     if health_row is not None and base_tpi is not None:
         def _mortonly(ctx, solve):
             # mirror the real +health layer (experiments._across_health) but health = mortality-only
-            from ogclews_link.experiments import (
+            from oglink.experiments import (
                 _apply_energy_composite,
                 _auto_price_ratio,
                 _public_capex,
@@ -97,8 +97,8 @@ def main():
         json.dump(layered, f, indent=2, default=str)
     from ogcore.utils import safe_read_pickle
 
-    from ogclews_link.viz import plots, tables
-    from ogclews_link.viz import report as viz_report
+    from oglink.viz import plots, tables
+    from oglink.viz import report as viz_report
     note = ("Illustrative: +20% energy-price wedge (a cost-index proxy, not the CLEWS dual); "
             "investment/carbon magnitudes uncalibrated; carbon revenue not recycled.")
     viz_report.write_html_report(layered, os.path.join(out_dir, "report.html"))

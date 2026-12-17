@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from ogclews_link import discovery
+from oglink import discovery
 
 
 def _mk_pkg(tmp_path, name, prod, cons, params):

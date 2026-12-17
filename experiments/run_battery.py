@@ -1,6 +1,6 @@
 """Continuable, grouped test battery for the OG-Core <-> CLEWS coupling.
 
-Runs the model THE CANONICAL (cross-env) WAY -- `ogclews_link.runtime.export_baseline` /
+Runs the model THE CANONICAL (cross-env) WAY -- `oglink.runtime.export_baseline` /
 `solve_reform`, which subprocess the country's OG model in ITS OWN environment (per the model registry)
 and exchange data files. This is exactly the path `ogclews-link run <exp>` uses, so the battery runs in
 the LINK env and the OG solve runs in the OG-PHL env -- no shared interpreter, nothing hackish.
@@ -31,16 +31,16 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 # GUARD against import shadowing: invoked as a plain script, sys.path[0] is experiments/ (no package
-# there), so `import ogclews_link` falls through to the venv's EDITABLE INSTALL -- which can point at a
+# there), so `import oglink` falls through to the venv's EDITABLE INSTALL -- which can point at a
 # DIFFERENT worktree/branch than this checkout. That silently ran a whole battery on stale code once
 # (2026-07-07, contaminated golden). Pin THIS repo first, then assert the resolution really landed here.
 sys.path.insert(0, REPO)
-import ogclews_link
+import oglink
 
-_RESOLVED = os.path.realpath(os.path.dirname(ogclews_link.__file__))
+_RESOLVED = os.path.realpath(os.path.dirname(oglink.__file__))
 if not _RESOLVED.startswith(os.path.realpath(REPO) + os.sep):
     raise SystemExit(
-        f"run_battery: `import ogclews_link` resolved OUTSIDE this checkout:\n"
+        f"run_battery: `import oglink` resolved OUTSIDE this checkout:\n"
         f"  resolved: {_RESOLVED}\n  expected: under {REPO}\n"
         "An editable install is shadowing this worktree -- every solve would run the WRONG branch's "
         "code. Use this checkout's own venv (pip install -e .) or fix the interpreter, then re-run.")
@@ -50,7 +50,7 @@ OUT_ROOT = os.path.join(REPO, "ogclews_runs", "battery")
 
 # --- the battery: ordered GROUPS of small item sets (matches docs/test-plan.md) ---------------
 # item kinds:
-#   experiment -> ogclews_link experiment name, solved SS or TPI via the canonical runtime
+#   experiment -> oglink experiment name, solved SS or TPI via the canonical runtime
 #   script     -> a standalone experiments/run_*.py (a user-facing run), checked by exit code
 #   pytest     -> the unit/transform suite gate
 #   baseline   -> build + solve the OG-PHL baseline only (no channel), SS or TPI
@@ -138,7 +138,7 @@ _REBUILD_BASELINE = False   # set by --rebuild-baseline; forces a fresh baseline
 
 
 def _runner_cfg(ss=False, rebuild=False):
-    from ogclews_link import runtime
+    from oglink import runtime
     return runtime.RunnerConfig(num_workers=7, show_progress=False, ss=ss, rebuild=rebuild)
 
 
@@ -147,8 +147,8 @@ def ensure_baseline():
     cross-env runner, or reuse the cache if already exported. Returns the _BASELINE bundle dict."""
     if _BASELINE:
         return _BASELINE
-    from ogclews_link import runtime
-    from ogclews_link.country import PHL
+    from oglink import runtime
+    from oglink.country import PHL
 
     template, base_tpi, base_dir, arrays = runtime.export_baseline(
         PHL, OUT_ROOT, cfg=_runner_cfg(ss=False, rebuild=_REBUILD_BASELINE))
@@ -158,7 +158,7 @@ def ensure_baseline():
 
 def _baseline_solution(base_dir, mode):
     """The matching baseline solution npz -- the SS slice for an SS reform, TPI for a TPI one."""
-    from ogclews_link import serde
+    from oglink import serde
     name = "baseline_solution.npz" if mode == "TPI" else "baseline_solution_ss.npz"
     return serde.load_solution(os.path.join(base_dir, name))
 
@@ -168,8 +168,8 @@ def run_experiment(item) -> dict:
     -- the OG runner reads the baseline from the cache dir, exactly how `ogclews-link run` works."""
     from functools import partial
 
-    from ogclews_link import experiments, framework, golden, runtime
-    from ogclews_link.country import PHL
+    from oglink import experiments, framework, golden, runtime
+    from oglink.country import PHL
 
     mode = item.get("mode", "TPI")
     bl = ensure_baseline()
@@ -183,8 +183,8 @@ def run_experiment(item) -> dict:
     # run dir (battery runs previously wrote none -> unvisualizable without hand-passed flags). Records
     # the shared baseline cache + GBD path too. Wrapped: a manifest must NEVER break a battery solve.
     try:
-        from ogclews_link import registry
-        from ogclews_link.manifest import write_run_manifest
+        from oglink import registry
+        from oglink.manifest import write_run_manifest
         entry = registry.lookup(PHL)
         run_dir = os.path.join(OUT_ROOT, item["id"], getattr(exp, "__name__", item["id"]))
         write_run_manifest(run_dir, exp, PHL, ctx, baseline_dir=bl["dir"],
@@ -202,7 +202,7 @@ def run_experiment(item) -> dict:
 
 def run_baseline(item) -> dict:
     """Establish the shared baseline (export ONCE at TPI via the cross-env runner); capture its golden."""
-    from ogclews_link import golden
+    from oglink import golden
 
     bl = ensure_baseline()
     golden.save(golden.capture(item["id"], bl["base_tpi"]))
@@ -211,15 +211,15 @@ def run_baseline(item) -> dict:
 
 
 def _og_env_python():
-    from ogclews_link import registry
-    from ogclews_link.country import PHL
+    from oglink import registry
+    from oglink.country import PHL
     return registry.lookup(PHL).env_python
 
 
 def run_script(item) -> dict:
     """Run a user-facing experiments/run_*.py; pass = exit 0 (and, if given, `expect_stdout` present).
     `env: "og"` items import ogcore directly, so they run under the OG model's interpreter with the link
-    source on PYTHONPATH (ogcore from the OG env, ogclews_link pure-py from here) -- exactly the runner's
+    source on PYTHONPATH (ogcore from the OG env, oglink pure-py from here) -- exactly the runner's
     own invocation contract. Other items run under this (link) interpreter."""
     path = os.path.join(REPO, item["target"])
     if item.get("env") == "og":
@@ -259,7 +259,7 @@ def _solve_diagnostic(item) -> dict:
         return {}
     import glob
 
-    from ogclews_link import solve_log
+    from oglink import solve_log
     hits = glob.glob(pat)
     if not hits:
         return {}

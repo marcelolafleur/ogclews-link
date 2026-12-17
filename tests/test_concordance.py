@@ -1,12 +1,12 @@
 """Concordance discovery wiring: the energy ports are DERIVED from a calibration's aggregation dicts
-(via ogclews_link.aggregation) instead of hand-set literals, with a PRODUCTION-side purity gate --
+(via oglink.aggregation) instead of hand-set literals, with a PRODUCTION-side purity gate --
 electricity must be ISOLATED as its own pure industry, else every energy port comes back unavailable
 and the energy channels skip. The concordance is discovered per run in the OG env (from the country
 package's PROD_DICT/CONS_DICT) and exported to the link; there is no link-vendored country concordance.
 """
 import pytest
 
-from ogclews_link.contract import Concordance
+from oglink.contract import Concordance
 
 # CONS_DICT-shaped aggregation: electricity good ("Energy and water") at index 1
 CONS = {"Food": ["cfood"], "Energy and water": ["cmine", "celec", "cwatr"],
@@ -84,9 +84,9 @@ def test_channel_skips_when_port_unavailable():
     # reason) and mutates nothing. The concordance now lives on the CONTEXT (per run), not the country.
     import numpy as np
 
-    from ogclews_link import channels, serde
-    from ogclews_link.country import PHL
-    from ogclews_link.framework import ExperimentContext
+    from oglink import channels, serde
+    from oglink.country import PHL
+    from oglink.framework import ExperimentContext
     con = Concordance(energy_industry_index=1, energy_good_index=None,
                       unavailable={"energy_good_index": "carrier 'electricity' is split across ..."})
     og = serde.OGParams(T=20, S=0, I=5, tau_c=np.full((20, 5), 0.12))
@@ -103,9 +103,9 @@ def test_channel_skips_when_no_concordance():
     # skips every energy channel rather than crashing -- single-industry / older exports degrade cleanly.
     import numpy as np
 
-    from ogclews_link import channels, serde
-    from ogclews_link.country import PHL
-    from ogclews_link.framework import ExperimentContext
+    from oglink import channels, serde
+    from oglink.country import PHL
+    from oglink.framework import ExperimentContext
     og = serde.OGParams(T=20, S=0, I=5, tau_c=np.full((20, 5), 0.12))
     ctx = ExperimentContext(country=PHL, concordance=None, og_reform=og, base_tpi=None)
     rec = channels.energy_price(ctx, price_ratio=1.20)

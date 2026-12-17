@@ -1,73 +1,155 @@
-# Data the health channel needs
+# Health-channel data and provenance
 
-The health channel applies pollution mortality via the **disease_pop method** from
-DeBacker, Evans & LaFleur, *The Macroeconomic Returns to Public Health Investments*
-(the `CostOfDisease` repo): an age-specific shock `rho(s,t) = rho0 + kappa·g_t·h(s)`,
-phased in, then the population is recomputed. Two inputs come from data:
+The health channel needs two separate country inputs:
 
-- The emissions→deaths dose-response multiplier **ships with the repo** (`M = 0.082` for the
-  Philippines, in `ogclews_link/data/pm25_health.json`) — nothing to do.
-- The GBD burden CSV **ships with the repo** at `IHME-GBD_2023_DATA/IHME-GBD_2023_DATA-a20a92ea-1.csv` —
-  nothing to do on a fresh clone. §1 below documents its provenance and how to refresh it if a newer
-  GBD round is needed.
+- GBD 2023 ambient-PM2.5-attributable deaths and disability by age: the baseline burden and age profiles.
+- Where the country's outdoor PM2.5 comes from, by source (McDuffie et al. 2021, below), and the
+  deaths-to-PM2.5 elasticity at the country's exposure (`oglink/data/pm25_health.json`).
 
-## 1. The age profile h(s) — IHME GBD (included; provenance + refresh recipe)
+The channel weights each source's CLEWS emissions change by that source's share of the air, turns the
+result into a change in deaths and illness, and passes it to OG as a mortality shock and an
+effective-labour change; it does not constrain CLEWS activity. Method:
+`docs/design/emissions-to-health-dose-response.md`.
 
-Already on disk at `IHME-GBD_2023_DATA/` in the repo root (one multi-country CSV covers PHL +
-IDN/ZAF/ETH). To refresh it or pull a newer GBD round, download from the IHME GBD Results tool as
-below and replace the export in place.
+## Bundled country coverage
 
-- Portal: https://vizhub.healthdata.org/gbd-results/
-- GBD round: **GBD 2023** (to match the HIV extract used in CostOfDisease)
-- Context/hierarchy: **Risk** (deaths attributable to a risk factor)
-- Risk (rei): **Ambient particulate matter pollution** (`rei_id 86`)
-- Cause: **All causes** (`cause_id 294`)
-- Location: **Philippines** (`location_id 16`)
-- Sex: **Both** (`sex_id 3`)
-- Measure: **Deaths** (`measure_id 1`); Metric: pull **both Rate** (`metric_id 3`, per 100,000 —
-  gives the age shape `h(s)`) **and Number** (`metric_id 1` — gives the total attributable deaths,
-  i.e. the `disease_pop` `excess_deaths` target). One export yields both inputs.
-- Age: the fine bins `<1 year`, `12-23 months`, `2-4 years`, then 5-year groups `5-9`…`90-94`, and `95+ years`
-  (the `Number` total can also come from the `All ages` row)
-- Year: latest available
+All bundled files describe 2023, Both sexes, All Population, and the risk **Ambient particulate matter
+pollution** (`rei_id=86`). They contain Deaths and YLDs, with Number, Rate and Percent metrics.
 
-Save the CSV, then build BOTH the age shape and the total (same logic as the HIV builder):
+| Country | CSV under `IHME-GBD_2023_DATA/` | Records | Multiplier |
+| --- | --- | ---: | --- |
+| Philippines | `IHME-GBD_2023_DATA-a2dc02fe-1.csv` | 1,118 | Present |
+| Indonesia | `IHME-GBD_2023_DATA-IDN.csv` | 1,118 | Present |
+| South Africa | `IHME-GBD_2023_DATA-ZAF.csv` | 1,118 | Present |
+| Ethiopia | `IHME-GBD_2023_DATA-ETH.csv` | 1,118 | Present |
+| Brazil | Deferred by user | — | Not yet calibrated |
 
-```python
-from ogclews_link import health_profile
-kw = dict(location_name="Philippines", year=2023,
-          key_col="rei_name", key_value="Ambient particulate matter pollution")
-h = health_profile.build_profile_from_gbd("<path>/IHME-GBD_pm25_PHL.csv", **kw)   # age shape h(s), peak 1
-excess = health_profile.total_deaths_from_gbd("<path>/IHME-GBD_pm25_PHL.csv", **kw)  # total deaths = excess_deaths target
-# then run the health channel with this profile + excess_deaths target (both GBD-sourced).
+Brazil is explicitly deferred at the user's request for this change. Its estimates exist in GBD 2023,
+but a matching age-specific export has not yet been obtained. The official detailed-data endpoints
+require an IHME sign-in. Aggregate or age-standardised published
+Brazil totals cannot supply the missing age profiles or YLD inputs. No replacement country or
+synthetic burden is used. A country without a matching default CSV takes the existing health-channel
+skip path; this is not a validated estimate of zero health effects.
+
+## Source of the recovered country extracts
+
+Indonesia, South Africa and Ethiopia were recovered from the original linker's multi-country export:
+
+- Repository: <https://github.com/marcelolafleur/ogclews-link>
+- Revision: `4134763e00234cd499cd744b36e400888f228278`
+- File: `IHME-GBD_2023_DATA/IHME-GBD_2023_DATA-a20a92ea-1.csv`
+- Immutable source: <https://raw.githubusercontent.com/marcelolafleur/ogclews-link/4134763e00234cd499cd744b36e400888f228278/IHME-GBD_2023_DATA/IHME-GBD_2023_DATA-a20a92ea-1.csv>
+- Source SHA-256: `81ce2033f8fa3f5479354d12d882651754d562f5f7c8294dff76eee113da7ab1`
+
+Each new CSV retains the original header and original records byte-for-byte, selecting its country and
+Deaths/YLDs measures. Numeric text and uncertainty bounds are not reformatted or rounded. The
+Philippines CSV is unchanged: all its 1,118 records have identical values and uncertainty bounds in the
+recovered export. File hashes and record counts are in `IHME-GBD_2023_DATA/sources.json`. The source
+export's original citation is preserved in `citation.txt`.
+
+## Refreshing or adding a country
+
+Download from the [IHME GBD Results tool](https://vizhub.healthdata.org/gbd-results/), retaining the
+citation and recording the export's provenance and hashes. Use these selections for a comparable file:
+
+- GBD round and year: **GBD 2023 / 2023**.
+- Context: **Risk**; risk: **Ambient particulate matter pollution** (`rei_id=86`).
+- Population group: **All Population**; sex: **Both**.
+- Location: the exact country's name, including **Brazil** for the outstanding extract.
+- Measures: **Deaths** and **YLDs (Years Lived with Disability)**.
+- Metrics: **Number** and **Rate**; Percent may also be retained.
+- Causes: **All causes**, **Ischemic heart disease**, **Stroke**, **Chronic obstructive pulmonary
+  disease**, and **Diabetes mellitus type 2**.
+- Ages: `<1 year`, `12-23 months`, `2-4 years`, then five-year bins `5-9` through `90-94`, and `95+`.
+  `All ages` may also be retained for totals. Do not substitute age-standardised rates for age-specific
+  rates or sum overlapping summary age groups.
+
+`CountryConfig.gbd_year` selects the observation year. Automatic file discovery requires a matching
+country, year, population group, sex, risk and All-causes Deaths/Rate record. The readers subsequently
+validate the mortality age support and morbidity inputs. Explicit `gbd_burden_csv` settings, including
+`None`, override discovery. A new country's multiplier needs its own sourced calibration; the existing
+fallback to a multiplier of 1.0 is approximate and produces a warning.
+
+## Source shares of ambient PM2.5 (McDuffie et al. 2021)
+
+`oglink/data/mcduffie2021_pm25_source_shares.csv` gives, for 2017, the share of population-weighted
+ambient PM2.5 that comes from each of 20 emission sources (power, industry, road and non-road transport,
+household fuels, agriculture, dust and others) for world regions, 204 countries and some sub-national
+areas. It is taken from Supplementary Data 1 of McDuffie et al. (2021), *Nature Communications* 12,
+3594, [doi:10.1038/s41467-021-23853-y](https://doi.org/10.1038/s41467-021-23853-y), published under
+CC BY 4.0.
+
+`oglink/data/mcduffie2021_provenance.json` records the download link, the fingerprints (SHA-256) of
+both the published spreadsheet and our table, and what was changed. In short, every kept value is the
+published one. We dropped confidence bounds and disease-specific columns and added one summed column,
+`energy_total_pct`. On 2026-12-09 all 425 rows were compared cell by cell with the published sheet and
+found identical. Areas with no estimate in the source (for example Suva) show `-` throughout.
+
+To re-check, download the spreadsheet from the link in the provenance file and run
+`tests/test_source_shares_data.py` with `OGLINK_MCDUFFIE_XLSX` set to its path.
+
+## Changing the linker's settings, including the source shares
+
+The linker's adjustable settings work the way OG-Core's parameters do. Every setting, with a plain
+description, its allowed range and its default, is in `oglink/data/oglink_default_parameters.json`.
+You change a setting by writing only that setting, in one of two places; the later one wins:
+
+1. **For a country:** a `"parameters": {...}` block in the country's entry of the countries file.
+2. **For one run:** a file `oglinkParams.json` in the CLEWS run folder (the folder passed as
+   `--clews-run`, where MUIOGO keeps each run), found automatically, just as MUIOGO keeps `ogcParams.json`
+   for OG runs. Outside MUIOGO, `oglink run --params <file>` names the file instead.
+
+For example, an `oglinkParams.json` that raises power's share of the air to 15% and phases the health
+effects in over 8 years:
+
+```json
+{"pm25_source_shares": {"energy": 15}, "health_phase_in_periods": 8}
 ```
 
-(A GBD *risk* export keys on `rei_name`, not `cause_name` — both readers handle that via `key_col`.
-The readers are tested against the real HIV/SA export in `tests/test_channels.py`, so they are proven
-before the PHL CSV arrives.)
+Keys starting with `_` are comments. Before any model solves, the run checks every setting: an unknown
+name (with a "did you mean"), a wrong type or a value outside its range stops the run with a plain
+message. The run prints which settings each layer changed, and the run record (`oglink_manifest.json`,
+`link_parameters`) stores every final value and the layer that set it.
 
-## 2. The dose-response and morbidity magnitudes
+**The source shares** (`pm25_source_shares`) start from the McDuffie row for the country, or for the
+area named by `pm25_shares_area`, such as `"Manila"` for a city-level CLEWS case. Each layer *changes*
+the shares below it:
 
-- **Mortality total — now GBD-sourceable directly.** The `excess_deaths` target (how many PHL deaths
-  the cleaner CLEWS reform avoids) can be read straight from the GBD `Number` export above via
-  `total_deaths_from_gbd`, then scaled by the *fraction* of ambient-PM2.5 emissions the reform removes
-  (the CLEWS base→reform PM2.5 change). That replaces the old placeholder `kappa`: the magnitude is
-  GBD-anchored, and `disease_pop` solves the per-age `shock_scale` to hit it. (A finer version derives
-  the deaths change from the PM2.5 concentration-response / IER rather than scaling the GBD total
-  linearly — a refinement, not a blocker.)
-- `morbidity_response` (emissions change → effective-labor `e` productivity shift): placeholder
-  MAGNITUDE. CostOfDisease builds its labor wedge from absenteeism/impairment studies (ILO, Keogh
-  et al.); the pollution analogue would use working-age morbidity (e.g. low-birthweight,
-  cardiopulmonary work-loss).
-- `morbidity_profile` (the AGE DISTRIBUTION of that productivity shift) — the channel now accepts a
-  per-age shape for the morbidity effect, exactly as the mortality effect takes `h(s)`. Default is
-  uniform ("all active ages gain equally"); `health_profile.working_age_profile` gives an illustrative
-  prime-age-concentrated shape. A real shape needs GBD **YLD/DALY-by-age** for the relevant pollution
-  outcomes (a separate pull from the mortality `Deaths` export above), not yet on disk.
+- The sectors it names are set exactly.
+- The other sectors keep their proportions to each other and are scaled so the total stays the same. The
+  shares already add up to about 100%, so raising one means the rest must shrink. The run prints the
+  scale factor (0.942 for raising the Philippines' energy share from 9.8% to 15%).
+- A group name sets several McDuffie sectors at once, in their existing ratio: `energy` (coal + non-coal),
+  `industry`, `residential` (coal, biofuel, other), `transport` (road + non-road) and `dust`.
+- A value can be a path through time, `{"energy": {"2020": 10, "2040": 20}}`: linear between the years
+  given, flat outside them.
+- A name that is not a sector or group of the shares below is refused, which catches typos.
 
-## Caveat carried from the HIV study
+The shares can also come as a CSV file with columns `sector,share_pct` (optionally `year`). A relative
+path is read from the folder of the file that names it. Two cases **replace** the shares instead of
+changing them:
 
-In CostOfDisease ~98% of the GDP loss came from mortality — but that is because HIV kills
-**working-age** adults. Ambient PM2.5 deaths skew **elderly**, who are mostly out of the
-workforce, so expect the mortality→GDP channel to be **weaker** and the working-age
-morbidity/productivity channel to matter relatively more. Do not carry over the 98% result.
+- a single number, such as `31.6`: the share of PM2.5 from all the sources CLEWS models, taken together;
+- `"pm25_source_shares_replace": true` in the same layer, for a complete study with its own sector list.
+
+Shares are percentages between -100 and 100; small negative shares are legitimate and appear in
+McDuffie's table. They must add up to at most 100. What no listed sector accounts for is treated as
+unchanged by the policy.
+
+## Checks
+
+From the repository root, with MUIOGO's Python and declared dependencies:
+
+```sh
+PYTHONPATH=oglink .venv/bin/python -m pytest -c oglink/pytest.ini oglink/tests
+```
+
+`test_health_data.py` checks all bundled country/year/risk identities, full-precision file hashes,
+unique record keys, finite values and uncertainty bounds, disjoint mortality age-bin totals, mortality
+and morbidity profiles, and the complete result-reading path from synthetic CLEWS emissions to real
+country mortality and labour inputs. These checks do not launch an optimizer.
+
+`test_source_shares_data.py` pins the McDuffie table to its recorded fingerprint, checks that each
+area's source shares add up to 100, and checks that `pm25_health.json` quotes the table correctly.
+`test_parameters.py` and `test_pm25_shares.py` check the settings layers, how shares are changed or
+replaced, and the checks on user settings.

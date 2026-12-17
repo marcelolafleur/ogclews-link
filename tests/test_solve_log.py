@@ -1,6 +1,6 @@
-"""Tests for ogclews_link.solve_log -- distilling a persisted solve log into a failure verdict.
+"""Tests for oglink.solve_log -- distilling a persisted solve log into a failure verdict.
 Synthetic logs modelled on the real OG-Core / og_runner stream; no model solves."""
-from ogclews_link import solve_log
+from oglink import solve_log
 
 
 def _write(tmp_path, text):

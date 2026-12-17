@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ogclews_link import serde
+from oglink import serde
 
 
 def test_ogparams_get_set_and_update_stub():
@@ -63,10 +63,10 @@ def test_duck_type_contract_real_channel():
     # the load-bearing guard: a REAL channel must mutate an OGParams exactly as a Specifications would,
     # with NO ogcore present. If a channel ever calls a Specifications method, this fails fast here
     # (in the fast link suite) rather than only in a cross-env solve.
-    from ogclews_link import channels
-    from ogclews_link.contract import Concordance
-    from ogclews_link.country import PHL
-    from ogclews_link.framework import ExperimentContext
+    from oglink import channels
+    from oglink.contract import Concordance
+    from oglink.country import PHL
+    from oglink.framework import ExperimentContext
 
     T, S, J, M, I = 20, 8, 7, 4, 5
     TS = T + S

@@ -3,12 +3,9 @@ the OG-env deck dispatch (non-fatal), and the results-only defaults (no baked ca
 magnitudes). numpy/pandas-only (no ogcore/solve)."""
 import inspect
 import os
-from types import SimpleNamespace
 
-from ogclews_link import runtime
-from ogclews_link.muiogo_run import stage_clews_source
-from ogclews_link.registry import ModelEntry
-from ogclews_link.viz import build
+from oglink.muiogo_run import stage_clews_source
+from oglink.viz import build
 
 # --- task #6: stage the CLEWS source next to the run --------------------------------
 
@@ -69,7 +66,7 @@ def test_sector_good_names_gate_on_alignment(monkeypatch):
     import sys
     import types
 
-    from ogclews_link import og_runner as ogr
+    from oglink import og_runner as ogr
     fake = types.ModuleType("fakeog")
     fake.PROD_DICT = {"Agriculture": [], "Electricity": [], "Manufacturing": []}   # 3
     fake.CONS_DICT = {"Food": [], "Energy": []}                                     # 2
@@ -84,7 +81,7 @@ def test_sector_good_names_gate_on_alignment(monkeypatch):
 def test_sectoral_reallocation_threads_industry_names(tmp_path, monkeypatch):
     # regression: the figure took industry_names but must PASS it to _sector_labels (a missed thread
     # left the sector figure numbered while goods were named)
-    from ogclews_link.viz import plots
+    from oglink.viz import plots
     seen = {}
     real = plots._sector_labels
     monkeypatch.setattr(plots, "_sector_labels",
@@ -122,36 +119,7 @@ def test_cli_coupled_path_is_real_by_default(monkeypatch):
 
 # --- OG-env deck dispatch: correct args, and NON-FATAL on failure -------------------
 
-def _entry(py="/nonexistent/python"):
-    return ModelEntry(key="og-x", package="ogx", env_python=py)
 
-
-def test_build_deck_nonfatal_on_bad_interpreter(tmp_path):
-    # a missing interpreter must NOT raise (a deck failure can never fail a completed solve)
-    assert runtime.build_deck(_entry(), str(tmp_path), country_selector="og-x") is False
-
-
-def test_build_deck_dispatches_expected_args(tmp_path, monkeypatch):
-    seen = {}
-
-    def fake_run(argv, **kw):
-        seen["argv"] = argv
-        return SimpleNamespace(returncode=0, stdout="built")
-
-    monkeypatch.setattr(runtime.subprocess, "run", fake_run)
-    ok = runtime.build_deck(_entry("/py"), str(tmp_path / "run"), country_selector="og-zaf",
-                            countries_file="/cfg/countries.json", out_dir=str(tmp_path / "out"))
-    assert ok is True
-    a = seen["argv"]
-    assert a[0] == "/py" and a[1:3] == ["-m", "ogclews_link.viz"]
-    assert "--coupled-run" in a and "--country" in a and a[a.index("--country") + 1] == "og-zaf"
-    assert a[a.index("--countries") + 1] == "/cfg/countries.json"
-    assert a[a.index("--out-dir") + 1] == str(tmp_path / "out")
-
-
-def test_build_deck_reports_failure_but_returns_false(tmp_path, monkeypatch):
-    monkeypatch.setattr(runtime.subprocess, "run",
-                        lambda argv, **kw: SimpleNamespace(returncode=2, stdout="boom\ntraceback"))
-    log = str(tmp_path / "deck_build.log")
-    assert runtime.build_deck(_entry("/py"), str(tmp_path), country_selector="og-x", log_path=log) is False
-    assert os.path.isfile(log)                        # the failure output is persisted for debugging
+# The tests for the coupled run's automatic deck step were retired with that step, which MUIOGO
+# removed (MUIOGO ddd5c926): a run writes data only, and the deck is built separately with
+# `python -m oglink.viz --coupled-run <run dir>`.

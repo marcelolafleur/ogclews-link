@@ -1,7 +1,7 @@
 """Transform-level tests: exercise every channel's math on array fixtures (no ogcore, no
 solve) and the real CLEWS readers against actual files. Run with the OG-PHL venv:
 
-    PYTHONPATH=/Users/mlafleur/Projects/ogclews-link \
+    PYTHONPATH=/Users/mlafleur/Projects/oglink \
       /Users/mlafleur/Projects/OG-PHL/.venv/bin/python tests/test_channels.py
 """
 from __future__ import annotations
@@ -10,11 +10,12 @@ import os
 import types
 
 import numpy as np
+import pytest
 
-from ogclews_link import channels, experiments, report, signals
-from ogclews_link.contract import Concordance
-from ogclews_link.country import PHL
-from ogclews_link.framework import ExperimentContext, preflight
+from oglink import channels, experiments, report, signals
+from oglink.contract import Concordance
+from oglink.country import PHL
+from oglink.framework import ExperimentContext, preflight
 
 T, S, J, M, I = 20, 8, 7, 4, 5
 TS = T + S
@@ -107,7 +108,7 @@ def test_ss_tail_persistence(monkeypatch):
     # public-infra increment to actually exercise the finite-flow taper.
     import pandas as pd
 
-    from ogclews_link import signals as _sig
+    from oglink import signals as _sig
     yrs = list(range(2026, 2054))
     monkeypatch.setattr(_sig, "power_capex_increment", lambda *a, **k: pd.Series([5000.0] * len(yrs), index=yrs))
     ctx3 = _ctx()
@@ -122,7 +123,7 @@ def test_ss_tail_persistence(monkeypatch):
 def test_empty_signal_no_crash():
     import pandas as pd
 
-    from ogclews_link.signals import _align_to_start, _fit
+    from oglink.signals import _align_to_start, _fit
     assert _fit(np.array([]), 5).shape == (5,)                 # empty -> zeros, no IndexError
     s = pd.Series([1.0, 1.1], index=[2020, 2021])
     assert _align_to_start(s, 2026, 8).shape == (8,)           # start_year past the series -> zeros
@@ -169,7 +170,7 @@ def test_clews_io_roundtrip():
     # og->clews / policy artifact the channels emit must serialize with the keys clews_io reads.
     import tempfile
 
-    from ogclews_link import clews_io
+    from oglink import clews_io
     ctx = _ctx(with_reform=True)
     ar = signals.activity_ratio(ctx.base_tpi, ctx.reform_tpi, driver="Y_m", og_index=M_E)
     channels.emit_energy_demand(ctx, ar, og_activity="sector_output")
@@ -186,7 +187,7 @@ def test_experiments_run_through_with_fake_solve():
     # solve -- catches NameErrors / arg mismatches in the recipe layer (e.g. a broken _activity helper).
     if not HAVE_CLEWS:
         print("  (skip: CLEWS dirs absent)"); return
-    from ogclews_link import experiments
+    from oglink import experiments
 
     def fake_solve(ctx):
         ctx.reform_tpi = ctx.base_tpi          # no OG solve; just satisfy the post-solve emit channels
@@ -221,7 +222,7 @@ def test_investment_public_infra_only():
 # --- #2b capital intensity (gamma_energy) lever + calibration + channel ---------
 
 def test_capital_intensity_lever_scale():
-    from ogclews_link import policy_levers
+    from oglink import policy_levers
     p = _params()
     prov = policy_levers.set_capital_intensity(p, M_E, gamma_scale=1.122)
     assert abs(np.asarray(p.gamma)[M_E] - 0.53785 * 1.122) < 1e-9     # energy gamma scaled
@@ -234,7 +235,7 @@ def test_capital_intensity_lever_scale():
 
 
 def test_capital_intensity_lever_target_and_identity():
-    from ogclews_link import policy_levers
+    from oglink import policy_levers
     p = _params()
     prov = policy_levers.set_capital_intensity(p, M_E, gamma_target=0.60)
     assert abs(np.asarray(p.gamma)[M_E] - 0.60) < 1e-12
@@ -245,7 +246,7 @@ def test_capital_intensity_lever_target_and_identity():
 def test_capital_intensity_lever_blocks_infeasible():
     import pytest
 
-    from ogclews_link import policy_levers
+    from oglink import policy_levers
     # gamma 0.99 + gamma_g 0.05 -> labor share -0.04 < floor: a <=0 labor exponent OG-Core won't catch
     with pytest.raises(ValueError):
         policy_levers.set_capital_intensity(_params(), M_E, gamma_target=0.99)
@@ -258,7 +259,7 @@ def test_capital_intensity_lever_blocks_infeasible():
 def test_capital_intensity_lever_requires_exactly_one():
     import pytest
 
-    from ogclews_link import policy_levers
+    from oglink import policy_levers
     with pytest.raises(ValueError):                                  # neither
         policy_levers.set_capital_intensity(_params(), M_E)
     with pytest.raises(ValueError):                                  # both
@@ -317,28 +318,26 @@ def test_health_reads_clews():
     assert not np.allclose(np.asarray(ctx.og_reform.e), e0)       # morbidity productivity path moved
 
 
-def test_health_dose_response_multiplier():
+def test_health_deaths_follow_elasticity_and_air_change():
     if not HAVE_CLEWS:
         print("  (skip: CLEWS dirs absent)"); return
-    # M = energy mass share x CRF elasticity scales the power-emissions change to the ambient effect.
-    p1 = channels.health(_ctx(), enable_mortality=True, enable_morbidity=False, total_attributable_deaths=43951.0, emissions_to_deaths_multiplier=1.0)
-    pm = channels.health(_ctx(), enable_mortality=True, enable_morbidity=False, total_attributable_deaths=43951.0, emissions_to_deaths_multiplier=0.082)
-    assert pm["dose_response_M"] == 0.082
-    assert abs(pm["mortality_excess_deaths"] / p1["mortality_excess_deaths"] - 0.082) < 1e-9  # linear in M
-    # default (no arg) uses the calibrated PHL value from the data file, not the naive 1:1
-    dflt = channels.health(_ctx(), enable_mortality=True, enable_morbidity=False, total_attributable_deaths=43951.0)
-    assert dflt["dose_response_M"] == PHL.pm25_dose_response and PHL.pm25_dose_response < 0.2
+    # deaths = total attributable deaths x elasticity x fractional change in the air
+    r = channels.health(_ctx(), enable_mortality=True, enable_morbidity=False, total_attributable_deaths=43951.0)
+    assert r["mortality_excess_deaths"] == pytest.approx(43951.0 * r["crf_elasticity"] * r["air_change"])
+    assert r["crf_elasticity"] == 0.84 and -0.2 < r["air_change"] < 0.2
 
 
 def test_health_skips_when_no_gbd_data(monkeypatch):
     # A fresh clone has no IHME GBD export (it is gitignored). With VALID emissions but no GBD (and no
     # explicit target), health() must SKIP cleanly -- not raise -- so a bare install runs the coupling
     # (energy+investment+carbon) with no health data. (Corrupt/absent emissions are handled earlier, so
-    # we feed a valid emissions ratio to reach the GBD guard.)
+    # we feed a valid air-quality change to reach the GBD guard.)
     import dataclasses
 
-    import pandas as pd
-    monkeypatch.setattr(channels.signals, "emissions_ratio", lambda *a, **k: pd.Series([0.9] * 10))
+    monkeypatch.setattr(channels.air_quality, "for_country", lambda *a, **k: {
+        "air_change": -0.01, "by_year": {2025: -0.01}, "by_sector": {}, "years": [2025, 2034],
+        "too_thin_in_clews": {},
+        "left_out": [], "new_sources_ignored": []})
     c = dataclasses.replace(PHL, gbd_burden_csv=None)
     ctx = ExperimentContext(country=c, concordance=CONCORDANCE, og_reform=_params(), base_tpi=_tpi(1.0))
     e0 = np.asarray(ctx.og_reform.e).copy()
@@ -349,7 +348,7 @@ def test_health_skips_when_no_gbd_data(monkeypatch):
 
 
 def test_health_profile_shape():
-    from ogclews_link import health_profile
+    from oglink import health_profile
     h = health_profile.placeholder_profile()
     assert h.shape == (100,) and abs(h.max() - 1.0) < 1e-9        # peak-1 relative shape
     assert h[80] > h[30]                                          # elderly-skewed (pollution mortality)
@@ -360,7 +359,7 @@ def test_disease_pop_bidirectional_calibration():
     # target -> negative shock_scale (save lives). No OG solve -- pure construction vs the vendored
     # (CostOfDisease) total_deaths. Uses the in-repo _demog, so it actually exercises the dependency
     # (no external-path skip).
-    from ogclews_link import _demog, health_pop, health_profile
+    from oglink import _demog, health_pop, health_profile
 
     # ny model years + 1 leading PRE-PERIOD row (start_year-1): calibrate_shock_scale leaves row 0
     # unshocked and ramps rows 1..ny, measuring the realized excess at the last model year (row ny).
@@ -392,7 +391,7 @@ def test_disease_pop_nonmonotone_bracketing():
     # bracket endpoint sits past the turning point, or (b) land on a non-minimal root. The outward
     # scan must return the SMALLEST-|scale| root and report the true achievable extremum on
     # infeasibility. Driven by a controlled non-monotone total_deaths so the curve shape is exact.
-    from ogclews_link import health_pop
+    from oglink import health_pop
 
     # ny model years + 1 leading pre-period row; the ramp reaches full strength on the last row (t/ny=1).
     nage, ny = 8, 3
@@ -428,7 +427,7 @@ def test_disease_pop_nonmonotone_bracketing():
 def test_morbidity_age_profile():
     # The morbidity (effective-labor) effect must accept an AGE distribution, mirroring mortality's
     # h(s): a non-uniform shape concentrates the productivity gain by age; the default is uniform.
-    from ogclews_link import health_profile
+    from oglink import health_profile
     E, S = 20, 80
     # default in the channel is uniform (np.ones(S) inline -> "all active ages equal"); a non-uniform
     # shape concentrates the gain by age:
@@ -444,7 +443,7 @@ def test_morbidity_age_profile():
 def test_vendored_demog_selfcontained():
     # Portability: the demographic helpers are vendored in-repo (no absolute-path loads of
     # CostOfDisease / CLEWS-OG). They import and run on numpy alone.
-    from ogclews_link import _demog
+    from oglink import _demog
     ny, nage = 5, 100
     mort = np.full((ny, nage), 0.01)
     fert = np.zeros((ny, nage)); fert[:, 20:40] = 0.05
@@ -458,7 +457,7 @@ def test_vendored_demog_selfcontained():
 def test_gbd_profile_and_total_from_real_export():
     # Validate the GBD readers against a REAL IHME export (HIV/South-Africa stands in for the PHL
     # ambient-PM2.5 pull -- identical format) so the pipeline is proven before the real CSV lands.
-    from ogclews_link import health_profile
+    from oglink import health_profile
     if not os.path.isfile(_GBD_HIV_CSV):
         print("  (skip: GBD export absent)"); return
     h = health_profile.build_profile_from_gbd(
@@ -473,7 +472,7 @@ def test_gbd_profile_and_total_from_real_export():
 
 def test_gbd_morbidity_readers_from_real_export():
     # Validate the morbidity YLD readers against the real PHL ambient-PM2.5 GBD export (if present).
-    from ogclews_link import health_profile
+    from oglink import health_profile
     csv = PHL.gbd_burden_csv
     if not csv or not os.path.isfile(csv):
         print("  (skip: GBD burden export absent)"); return
@@ -576,8 +575,8 @@ def _write_lcoe_csvs(d, *, gen_inv, supply_vom, gen_out, busbar="ELC", fuel="COA
                      gen="GEN", mine="MINE"):
     """A minimal MUIOGO/OSeMOSYS export for the LCOE reader: one generation tech (``gen``, produces
     ``busbar`` and consumes ``fuel``) + one fuel supplier (``mine``, produces ``fuel``). Args are
-    per-year dicts. LCOE = (gen own annualized capex + supplier var-O&M ALLOCATED to power by
-    use-share) / busbar generation; with a single fuel user the share is 1, so numerator =
+    per-year dicts. LCOE = (gen own annualized capex + the fuel it burns at the model's fuel price)
+    / busbar generation; the fixture prices fuel at the supplier's unit cost, so numerator =
     gen_inv + supply_vom."""
     import pandas as pd
     ys = sorted(gen_out)
@@ -596,18 +595,20 @@ def _write_lcoe_csvs(d, *, gen_inv, supply_vom, gen_out, busbar="ELC", fuel="COA
       [{"f": fuel, "t": mine, "y": y, "ProductionByTechnologyByMode": gen_out[y]} for y in ys])
     w("UseByTechnologyByMode.csv",
       [{"f": fuel, "t": gen, "y": y, "UseByTechnologyByMode": gen_out[y]} for y in ys])
+    # the model's own fuel price: the supplier's cost per unit, so fuel value == supply_vom
+    w("CommodityMarginalPrice.csv",
+      [{"r": "RE1", "f": fuel, "y": y, "CommodityMarginalPrice": supply_vom[y] / gen_out[y]} for y in ys])
 
 
 def test_lcoe_ratio_from_csvs():
-    # The workbook-less levelized source: numerator = generation own annualized capex + the upstream
-    # fuel-supply cost ALLOCATED to power by use-share; denominator = busbar generation. This fixture
-    # has one gen tech + one fuel supplier, so the fuel-allocation share is 1. Base LCOE = (100+100)/200
+    # The workbook-less levelized source: numerator = generation own annualized capex + the fuel it
+    # burns at the model's fuel price; denominator = busbar generation. Base LCOE = (100+100)/200
     # = 1.0; the reform RAISES capex (150) but CUTS fuel (90) -> (150+90)/200 = 1.2. The fuel term is
     # exactly what credits the reform's fuel savings against its higher capex (omitting it would report
     # 1.5, overstating the premium).
     import tempfile
 
-    from ogclews_link import lcoe
+    from oglink import lcoe
     b, r = tempfile.mkdtemp(), tempfile.mkdtemp()
     try:
         _write_lcoe_csvs(b, gen_inv={2026: 100., 2027: 100.}, supply_vom={2026: 100., 2027: 100.},
@@ -617,9 +618,10 @@ def test_lcoe_ratio_from_csvs():
         assert lcoe.lcoe_by_year(b, "ELC") == {2026: 1.0, 2027: 1.0}
         ratio = lcoe.lcoe_ratio(b, r, "ELC")
         assert abs(ratio.loc[2026] - 1.2) < 1e-9 and abs(ratio.loc[2027] - 1.2) < 1e-9
-        # a supply_predicate that excludes the real fuel supplier must trip the completeness guard
-        with __import__("pytest").raises(AssertionError, match="MATERIAL fuel producer"):
-            lcoe.lcoe_by_year(r, "ELC", supply_predicate=lambda t: False)
+        # without the model's commodity prices the price cannot be built: say so, don't guess
+        os.remove(os.path.join(r, "CommodityMarginalPrice.csv"))
+        with __import__("pytest").raises(FileNotFoundError, match="CommodityMarginalPrice"):
+            lcoe.lcoe_by_year(r, "ELC")
     finally:
         for dd in (b, r):
             for f in os.listdir(dd):
@@ -633,7 +635,7 @@ def test_lcoe_find_tolerates_decoration_and_avoids_rate_collision():
     # -> the rate variable, not the level). Also exercises the pre-solve busbar-producer check.
     import tempfile
 
-    from ogclews_link import lcoe
+    from oglink import lcoe
     d = tempfile.mkdtemp()
     try:
         _write_lcoe_csvs(d, gen_inv={2026: 100.}, supply_vom={2026: 100.}, gen_out={2026: 200.})
@@ -797,7 +799,7 @@ def test_input_intensity_from_sam():
     # electricity against a gross output of 50 -> phi=0.4; electricity self-uses 5 of 15 -> 0.333.
     import pandas as pd
 
-    from ogclews_link import aggregation
+    from oglink import aggregation
     idx = ["celec", "cmanu", "aelec", "amanu"]
     sam = pd.DataFrame(0.0, index=idx, columns=idx)
     sam.loc["celec", "aelec"] = 5.0;  sam.loc["cmanu", "aelec"] = 10.0    # electricity activity inputs
@@ -809,7 +811,7 @@ def test_input_intensity_from_sam():
 
 def test_Z_is_mutable_in_override_diff():
     # the foundation: a Z change must now appear in the cross-env override diff (it was read-only before).
-    from ogclews_link import serde
+    from oglink import serde
     assert "Z" in serde.MUTABLE_PARAM_KEYS
     p = _params()
     base = {k: np.array(getattr(p, k), dtype=float) for k in serde.MUTABLE_PARAM_KEYS}
@@ -822,7 +824,7 @@ def test_energy_full_composes_costpush_and_wedge():
     # The composite experiment must (a) cost-push every USING industry by phi_j, (b) ZERO electricity's
     # own self-use (so it doesn't double-count the wedge), and (c) raise the energy good's consumption
     # wedge by electricity's value-share of it. Stub the SAM-read intensity so no package/SAM is needed.
-    from ogclews_link import experiments
+    from oglink import experiments
     ctx = _ctx()
     base_Z = np.array(ctx.og_reform.Z); base_tau = np.array(ctx.og_reform.tau_c)
     phi = np.full(M, 0.1); phi[M_E] = 0.5                 # electricity self-use 0.5 must be zeroed
@@ -924,7 +926,7 @@ def test_input_intensity_branches():
     # industry the SAM lacks output for (phi=0).
     import pandas as pd
 
-    from ogclews_link import aggregation
+    from oglink import aggregation
     idx = ["celec", "cmanu", "aelec", "amanu"]
     sam = pd.DataFrame(0.0, index=idx, columns=idx)
     sam.loc["celec", "amanu"] = 20.0; sam.loc["cmanu", "amanu"] = 30.0
@@ -944,7 +946,7 @@ def test_electricity_intensity_reads_sam_via_registry():
     # composite test stubs out; and the wrong-length -> None degrade.
     import pandas as pd
 
-    from ogclews_link import discovery, registry
+    from oglink import discovery, registry
     sam = pd.DataFrame(0.0, index=["celec", "cmanu", "aelec", "amanu", "aagr", "asrv"],
                        columns=["celec", "cmanu", "aelec", "amanu", "aagr", "asrv"])
     sam.loc["celec", "amanu"] = 20.0; sam.loc["cmanu", "amanu"] = 30.0
@@ -1060,7 +1062,7 @@ def test_energy_price_marginal_guardrail_rejects_sparse_overlap():
 
 
 def test_muiogo_run_reader():
-    from ogclews_link import muiogo_run
+    from oglink import muiogo_run
 
     if not os.path.isdir(_MUIOGO_RUN):
         print("  (skip: MUIOGO sample run absent)"); return
@@ -1077,8 +1079,8 @@ def test_run_manifest():
     import json
     import tempfile
 
-    from ogclews_link import experiments
-    from ogclews_link.manifest import write_run_manifest
+    from oglink import experiments
+    from oglink.manifest import write_run_manifest
 
     ctx = _ctx()
     ctx.log("energy_price", source="controlled_+20%", dtau_mean=0.224)

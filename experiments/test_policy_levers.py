@@ -6,7 +6,7 @@ import types
 
 import numpy as np
 
-from ogclews_link.policy_levers import (
+from oglink.policy_levers import (
     industry_registry,
     resolve_industry,
     route_revenue,
