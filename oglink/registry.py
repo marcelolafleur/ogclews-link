@@ -155,15 +155,43 @@ def _muiogo_home() -> str | None:
 MUIOGO_OG_STATE_ENV = "MUIOGO_OG_DATA_DIR"
 
 
+def _own_installation_state_dir() -> str | None:
+    """The OG registry of the MUIOGO-AI installation this linker checkout belongs to, or None.
+
+    MUIOGO-AI installs the link at ``<workspace>/ogclews-link``, beside ``<workspace>/manifest.json``,
+    and keeps that installation's OG registry inside it (the manifest's ``muiogo.og_state_dir``). A link
+    inside such a workspace reads that registry and no other, so on a machine that also has a personal
+    MUIOGO it cannot pick up the other installation's models, whatever directory it is run from."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the link checkout
+    manifest = os.path.join(os.path.dirname(root), "manifest.json")
+    try:
+        with open(manifest, encoding="utf-8-sig") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    link = (data.get("ogclews_link") or {}).get("path")
+    if not link or not os.path.isdir(link) or not os.path.samefile(link, root):
+        return None                      # a manifest that is not about this checkout
+    state = (data.get("muiogo") or {}).get("og_state_dir")
+    return state or os.path.join(os.path.dirname(root), "og-state")
+
+
 def _muiogo_og_state_file() -> str | None:
-    """MUIOGO's installed-OG register file, or None. Since MUIOGO PR #502 OG state lives OUTSIDE the
-    MUIOGO checkout at ``~/.muiogo/og-state`` (override: ``$MUIOGO_OG_DATA_DIR`` -- MUIOGO's own env var,
-    honored here so both tools read the same file). #502 shipped no migration, so a pre-#502 install's
-    in-tree ``WebAPP/DataStorage/OGCore/`` register is still read as a legacy fallback."""
+    """MUIOGO's installed-OG register file, or None. In order:
+
+    1. ``$MUIOGO_OG_DATA_DIR`` (MUIOGO's own variable, so both tools read the same file);
+    2. the MUIOGO-AI installation this checkout belongs to (``_own_installation_state_dir``);
+    3. ``~/.muiogo/og-state``, MUIOGO's default since MUIOGO PR #502;
+    4. a pre-#502 install's in-tree ``WebAPP/DataStorage/OGCore/`` register (no migration shipped).
+
+    When 1 or 2 names a directory, only that one is read: an installation with nothing registered yet
+    must not borrow another installation's models."""
     name = "og_calibrations_installed.json"
-    state_dir = os.environ.get(MUIOGO_OG_STATE_ENV, "").strip() or os.path.join(
-        os.path.expanduser("~"), ".muiogo", "og-state")
-    candidates = [os.path.join(state_dir, name)]
+    pinned = os.environ.get(MUIOGO_OG_STATE_ENV, "").strip() or _own_installation_state_dir()
+    if pinned:
+        path = os.path.join(pinned, name)
+        return path if os.path.isfile(path) else None
+    candidates = [os.path.join(os.path.expanduser("~"), ".muiogo", "og-state", name)]
     home = _muiogo_home()
     if home:
         candidates.append(os.path.join(home, "WebAPP", "DataStorage", "OGCore", name))

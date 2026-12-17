@@ -10,5 +10,7 @@
 *.npz binary
 *.zip binary
 
-# byte-exact mirror of a published dataset (authored with CRLF) — leave it untouched
-ogclews_link/data/mcduffie2021_pm25_source_shares.csv -text
+# byte-exact copies of published datasets, checked against recorded checksums: never convert
+# their line endings (the McDuffie table was published with CRLF, the IHME extracts with LF)
+oglink/data/mcduffie2021_pm25_source_shares.csv -text
+IHME-GBD_2023_DATA/*.csv -text

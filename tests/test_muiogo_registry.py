@@ -102,6 +102,9 @@ def test_legacy_pre502_register_is_still_read(tmp_path, monkeypatch):
     py = _fake_py(tmp_path, "muiogo-python")
     home, _ = _muiogo_home_legacy(tmp_path, python_path=py)
     monkeypatch.setenv(registry.MUIOGO_HOME_ENV, home)
+    monkeypatch.delenv(registry.MUIOGO_OG_STATE_ENV)          # no pinned registry...
+    monkeypatch.setenv("HOME", str(tmp_path / "_home"))        # ...and no ~/.muiogo/og-state
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "_home"))       # Windows reads ~ from here
     monkeypatch.chdir(tmp_path)
     assert registry.lookup("og-phl").env_python == py
 
@@ -191,3 +194,55 @@ def test_incomplete_record_is_skipped(tmp_path, monkeypatch):
     _og_state(tmp_path, monkeypatch,
               records={"PHL": {"country_id": "PHL", "install_state": "installing"}})
     assert registry.load_muiogo_registry() == {}
+
+
+def _fake_installation(tmp_path, monkeypatch, *, with_record=True):
+    """A MUIOGO-AI workspace holding this link checkout at <ws>/ogclews-link, with its own og-state."""
+    ws = tmp_path / "ws"
+    link = ws / "ogclews-link"
+    (link / "oglink" / "data").mkdir(parents=True)
+    # moving registry.__file__ also moves the packaged default registry; give it one (empty)
+    (link / "oglink" / "data" / "og_model_registry.json").write_text('{"models": {}}')
+    state = ws / "og-state"
+    state.mkdir()
+    (ws / "manifest.json").write_text(json.dumps({
+        "workspace": str(ws), "ogclews_link": {"path": str(link)},
+        "muiogo": {"og_state_dir": str(state)}}))
+    if with_record:
+        rec, _ = _og_record(tmp_path, python_path=_fake_py(tmp_path, "installation-python"))
+        (state / "og_calibrations_installed.json").write_text(json.dumps({"calibrations": {"PHL": rec}}))
+    monkeypatch.setattr(registry, "__file__", str(link / "oglink" / "registry.py"))
+    monkeypatch.delenv(registry.MUIOGO_OG_STATE_ENV)
+    monkeypatch.chdir(ws)                   # no ./og_model_registry.json from the real checkout
+    return ws, state
+
+
+def test_a_link_inside_an_installation_reads_that_installation(tmp_path, monkeypatch):
+    # another MUIOGO on the machine (~/.muiogo/og-state) must not leak in
+    other = tmp_path / "_home" / ".muiogo" / "og-state"
+    other.mkdir(parents=True)
+    rec, _ = _og_record(tmp_path, python_path=_fake_py(tmp_path, "other-python"), repo="OG-PHL2")
+    (other / "og_calibrations_installed.json").write_text(json.dumps({"calibrations": {"PHL": rec}}))
+    monkeypatch.setenv("HOME", str(tmp_path / "_home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "_home"))       # Windows reads ~ from here
+    _, state = _fake_installation(tmp_path, monkeypatch)
+    assert registry._muiogo_og_state_file() == str(state / "og_calibrations_installed.json")
+    assert registry.lookup("og-phl").env_python.endswith("installation-python")
+
+
+def test_an_installation_with_nothing_registered_borrows_nothing(tmp_path, monkeypatch):
+    other = tmp_path / "_home" / ".muiogo" / "og-state"
+    other.mkdir(parents=True)
+    (other / "og_calibrations_installed.json").write_text(json.dumps({"calibrations": {}}))
+    monkeypatch.setenv("HOME", str(tmp_path / "_home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "_home"))       # Windows reads ~ from here
+    _fake_installation(tmp_path, monkeypatch, with_record=False)
+    assert registry._muiogo_og_state_file() is None
+
+
+def test_a_manifest_about_another_checkout_is_ignored(tmp_path, monkeypatch):
+    ws, _ = _fake_installation(tmp_path, monkeypatch)
+    data = json.loads((ws / "manifest.json").read_text())
+    data["ogclews_link"]["path"] = str(tmp_path)               # some other folder
+    (ws / "manifest.json").write_text(json.dumps(data))
+    assert registry._own_installation_state_dir() is None
