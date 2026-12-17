@@ -199,7 +199,9 @@ def _fake_installation(tmp_path, monkeypatch, *, with_record=True):
     """A MUIOGO-AI workspace holding this link checkout at <ws>/ogclews-link, with its own og-state."""
     ws = tmp_path / "ws"
     link = ws / "ogclews-link"
-    (link / "oglink").mkdir(parents=True)
+    (link / "oglink" / "data").mkdir(parents=True)
+    # moving registry.__file__ also moves the packaged default registry; give it one (empty)
+    (link / "oglink" / "data" / "og_model_registry.json").write_text('{"models": {}}')
     state = ws / "og-state"
     state.mkdir()
     (ws / "manifest.json").write_text(json.dumps({
@@ -210,6 +212,7 @@ def _fake_installation(tmp_path, monkeypatch, *, with_record=True):
         (state / "og_calibrations_installed.json").write_text(json.dumps({"calibrations": {"PHL": rec}}))
     monkeypatch.setattr(registry, "__file__", str(link / "oglink" / "registry.py"))
     monkeypatch.delenv(registry.MUIOGO_OG_STATE_ENV)
+    monkeypatch.chdir(ws)                   # no ./og_model_registry.json from the real checkout
     return ws, state
 
 
