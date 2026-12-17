@@ -183,7 +183,7 @@ def main():
             die("no .venv here (run without --check to create it)")
         verify_cli(uv)
         info("Registered OG models:")
-        run([uv, "run", "ogclews-link", "models", "list"])
+        run([uv, "run", "oglink", "models", "list"])
         return
 
     # ---- 1. the link's own environment ----
@@ -235,16 +235,12 @@ def main():
     # ---- summary ----
     print()
     info("Registered OG models:")
-    run([uv, "run", "ogclews-link", "models", "list"])
+    run([uv, "run", "oglink", "models", "list"])
     print()
     ok("ogclews-link is installed.")
-    setenv = "set" if IS_WINDOWS else "export"
-    print(f"""Next — point at your CLEWS scenarios (from a MUIOGO install) and run:
-  {setenv} OGLINK_MUIOGO_HOME=<path to MUIOGO>          # or place MUIOGO at ../MUIOGO
-  {setenv} OGLINK_CLEWS_CASE=Philippines_v9
-  {setenv} OGLINK_CLEWS_BASE_RUN=Base_v9
-  {setenv} OGLINK_CLEWS_REFORM_RUN=PEP_v9
-  uv run ogclews-link run coupled --out ./ogclews_runs   # (or pass --clews-base/--clews-reform)""")
+    print("""Next — run a coupled experiment on two solved CLEWS runs (from MUIOGO) and a solved OG baseline:
+  uv run oglink run coupled --clews-base <case>/res/<base run>/csv --clews-reform <case>/res/<reform run>/csv \\
+      --og-baseline <solved OG baseline folder> --out ./oglink_runs""")
 
 
 if __name__ == "__main__":
