@@ -104,6 +104,7 @@ def test_legacy_pre502_register_is_still_read(tmp_path, monkeypatch):
     monkeypatch.setenv(registry.MUIOGO_HOME_ENV, home)
     monkeypatch.delenv(registry.MUIOGO_OG_STATE_ENV)          # no pinned registry...
     monkeypatch.setenv("HOME", str(tmp_path / "_home"))        # ...and no ~/.muiogo/og-state
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "_home"))       # Windows reads ~ from here
     monkeypatch.chdir(tmp_path)
     assert registry.lookup("og-phl").env_python == py
 
@@ -223,6 +224,7 @@ def test_a_link_inside_an_installation_reads_that_installation(tmp_path, monkeyp
     rec, _ = _og_record(tmp_path, python_path=_fake_py(tmp_path, "other-python"), repo="OG-PHL2")
     (other / "og_calibrations_installed.json").write_text(json.dumps({"calibrations": {"PHL": rec}}))
     monkeypatch.setenv("HOME", str(tmp_path / "_home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "_home"))       # Windows reads ~ from here
     _, state = _fake_installation(tmp_path, monkeypatch)
     assert registry._muiogo_og_state_file() == str(state / "og_calibrations_installed.json")
     assert registry.lookup("og-phl").env_python.endswith("installation-python")
@@ -233,6 +235,7 @@ def test_an_installation_with_nothing_registered_borrows_nothing(tmp_path, monke
     other.mkdir(parents=True)
     (other / "og_calibrations_installed.json").write_text(json.dumps({"calibrations": {}}))
     monkeypatch.setenv("HOME", str(tmp_path / "_home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "_home"))       # Windows reads ~ from here
     _fake_installation(tmp_path, monkeypatch, with_record=False)
     assert registry._muiogo_og_state_file() is None
 
