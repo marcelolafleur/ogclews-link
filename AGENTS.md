@@ -57,6 +57,10 @@ figure deck `oglink.viz`, `env_accounts.py`, the superseded `clews_driver.py`, a
 `report.py` / `muiogo_run.py` under a "research-only" comment) stays clearly marked so a sync can tell
 the two apart.
 
+A sync into MUIOGO is a release. While the link is still being developed, MUIOGO-AI installs and runs
+it from this repo (the version pinned in MUIOGO-AI's `scripts/LINK_PIN`), not MUIOGO's older built-in
+copy; once a release is synced into MUIOGO, MUIOGO-AI switches to MUIOGO's copy, so there is one.
+
 ## Orchestration
 
 The main loop orchestrates and verifies; execution is delegated by the **checklist test**: work with
