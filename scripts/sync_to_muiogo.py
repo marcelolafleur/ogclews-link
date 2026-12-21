@@ -43,7 +43,7 @@ RECORD = "SYNCED_FROM"
 
 
 def git(repo, *args, text=True):
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=text)
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=text, check=False)
     if r.returncode != 0:
         err = r.stderr if text else r.stderr.decode(errors="replace")
         sys.exit(f"git {' '.join(args)} failed in {repo}: {err.strip()}")
@@ -55,9 +55,7 @@ def shipped(path: str) -> bool:
     parts = PurePosixPath(path).parts
     if parts[0] == "oglink" and len(parts) > 1 and parts[1] in RESEARCH_MODULES:
         return False
-    if parts[0] == "tests" and parts[-1] in RESEARCH_TESTS:
-        return False
-    return True
+    return not (parts[0] == "tests" and parts[-1] in RESEARCH_TESTS)
 
 
 def planned(commit):
