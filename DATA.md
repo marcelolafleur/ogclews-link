@@ -9,7 +9,8 @@ The health channel needs two separate country inputs:
 The channel weights each source's CLEWS emissions change by that source's share of the air, turns the
 result into a change in deaths and illness, and passes it to OG as a mortality shock and an
 effective-labour change; it does not constrain CLEWS activity. Method:
-`docs/design/emissions-to-health-dose-response.md`.
+[the design note](https://github.com/marcelolafleur/ogclews-link/blob/main/docs/design/emissions-to-health-dose-response.md)
+in ogclews-link.
 
 ## Bundled country coverage
 
@@ -67,8 +68,9 @@ citation and recording the export's provenance and hashes. Use these selections 
 `CountryConfig.gbd_year` selects the observation year. Automatic file discovery requires a matching
 country, year, population group, sex, risk and All-causes Deaths/Rate record. The readers subsequently
 validate the mortality age support and morbidity inputs. Explicit `gbd_burden_csv` settings, including
-`None`, override discovery. A new country's multiplier needs its own sourced calibration; the existing
-fallback to a multiplier of 1.0 is approximate and produces a warning.
+`None`, override discovery. A new country also needs its own deaths-to-PM2.5 elasticity
+(`pm25_crf_elasticity`, one of the linker's settings below); without one, the health channel stops
+and says so.
 
 ## Source shares of ambient PM2.5 (McDuffie et al. 2021)
 
