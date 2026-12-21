@@ -9,7 +9,8 @@ The health channel needs two separate country inputs:
 The channel weights each source's CLEWS emissions change by that source's share of the air, turns the
 result into a change in deaths and illness, and passes it to OG as a mortality shock and an
 effective-labour change; it does not constrain CLEWS activity. Method:
-`docs/design/emissions-to-health-dose-response.md`.
+[the design note](https://github.com/marcelolafleur/ogclews-link/blob/main/docs/design/emissions-to-health-dose-response.md)
+in ogclews-link.
 
 ## Bundled country coverage
 
