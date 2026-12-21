@@ -57,6 +57,11 @@ figure deck `oglink.viz`, `env_accounts.py`, the superseded `clews_driver.py`, a
 `report.py` / `muiogo_run.py` under a "research-only" comment) stays clearly marked so a sync can tell
 the two apart.
 
+A sync into MUIOGO is a release: `python scripts/sync_to_muiogo.py <MUIOGO checkout>` copies the shared
+files from a commit, leaves the research-only parts out, and records the commit in MUIOGO's
+`oglink/SYNCED_FROM` (`--check` only reports differences). MUIOGO-AI runs MUIOGO's copy, so a change
+here reaches MUIOGO-AI users only after it is released into MUIOGO and MUIOGO-AI's MUIOGO pin moves.
+
 ## Orchestration
 
 The main loop orchestrates and verifies; execution is delegated by the **checklist test**: work with
